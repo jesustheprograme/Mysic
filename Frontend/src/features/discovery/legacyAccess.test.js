@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canSeeLegacyMysic, LEGACY_SECTIONS, sectionAllowed } from './legacyAccess.js'
+import { canSeeLegacyMysic, LEGACY_MYSIC_ENABLED, LEGACY_SECTIONS, sectionAllowed } from './legacyAccess.js'
 
-test('canSeeLegacyMysic: solo el correo del dueño (sin importar mayúsculas ni espacios)', () => {
+test('el Mysic antiguo está deshabilitado para todos, también para su dueño', () => {
+  assert.equal(LEGACY_MYSIC_ENABLED, false)
+  assert.equal(canSeeLegacyMysic({ email: 'jesusobregon2010@gmail.com' }), false)
+  assert.equal(canSeeLegacyMysic({ email: 'otra.persona@gmail.com' }), false)
+  assert.equal(sectionAllowed('albums', { legacy: canSeeLegacyMysic({ email: 'jesusobregon2010@gmail.com' }) }), false)
+})
+
+// Las reglas siguientes son las del interruptor encendido (se prueban con legacy explícito, sin pasar por él).
+test('canSeeLegacyMysic (interruptor encendido): solo el correo del dueño, sin importar mayúsculas ni espacios', { skip: !LEGACY_MYSIC_ENABLED }, () => {
   assert.equal(canSeeLegacyMysic({ email: 'jesusobregon2010@gmail.com' }), true)
   assert.equal(canSeeLegacyMysic({ email: '  JesusObregon2010@Gmail.com ' }), true)
   assert.equal(canSeeLegacyMysic({ email: 'otra.persona@gmail.com' }), false)

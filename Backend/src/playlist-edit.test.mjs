@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { barePlaylistId, createPlaylistEditRoutes, editPayload, editSucceeded, parseAddToPlaylist } from './playlist-edit.mjs'
+import { barePlaylistId, createPlaylistEditRoutes, editPayload, editSucceeded, optionThumbnail, parseAddToPlaylist } from './playlist-edit.mjs'
 
 // Forma de la respuesta de /playlist/get_add_to_playlist (YouTube Music), recortada.
 const targetsResponse = {
@@ -18,8 +18,8 @@ const targetsResponse = {
 
 test('parseAddToPlaylist: playlists editables, si ya tienen la canción, sin repetidas', () => {
   assert.deepEqual(parseAddToPlaylist(targetsResponse), [
-    { id: 'PLmine1', title: 'city pop', contains: true, privacy: 'PRIVATE' },
-    { id: 'PLmine2', title: 'quizás colección', contains: false, privacy: 'PUBLIC' },
+    { id: 'PLmine1', title: 'city pop', contains: true, privacy: 'PRIVATE', thumbnail: null },
+    { id: 'PLmine2', title: 'quizás colección', contains: false, privacy: 'PUBLIC', thumbnail: null },
   ])
   assert.deepEqual(parseAddToPlaylist(null), [])
   assert.deepEqual(parseAddToPlaylist({ contents: [] }), [])
@@ -101,4 +101,15 @@ test('rutas: entradas no válidas, sin cuenta, playlist ajena y YouTube caído',
   const failed = await run(down.add, { params: { id: 'PLok' }, body: { videoId: 'dQw4w9WgXcQ' } })
   assert.equal(failed.statusCode, 502)
   assert.equal(failed.body.code, 'YOUTUBE_EDIT_FAILED')
+})
+
+test('optionThumbnail: la portada más grande, sea cual sea la forma en que llegue', () => {
+  const nested = { thumbnails: [{ thumbnails: [{ url: 'https://i.ytimg.com/small.jpg', width: 48 }, { url: 'https://i.ytimg.com/big.jpg', width: 226 }] }] }
+  assert.equal(optionThumbnail(nested), 'https://i.ytimg.com/big.jpg')
+  assert.equal(optionThumbnail({ thumbnails: [{ url: 'https://i.ytimg.com/flat.jpg', width: 60 }] }), 'https://i.ytimg.com/flat.jpg')
+  assert.equal(optionThumbnail({ thumbnail: { thumbnails: [{ url: 'https://i.ytimg.com/single.jpg' }] } }), 'https://i.ytimg.com/single.jpg')
+  assert.equal(optionThumbnail({}), null)
+  assert.equal(optionThumbnail({ thumbnails: [{ thumbnails: [{ width: 10 }] }] }), null, 'sin url no hay portada')
+  const parsed = parseAddToPlaylist({ a: { playlistAddToOptionRenderer: { playlistId: 'PLx', title: { simpleText: 'Con portada' }, containsSelectedVideos: 'NONE', ...nested } } })
+  assert.equal(parsed[0].thumbnail, 'https://i.ytimg.com/big.jpg')
 })

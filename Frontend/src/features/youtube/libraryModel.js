@@ -67,12 +67,18 @@ function collectArtists(data, withSubscriptions = true) {
   return [...artists.values()].map(({ count, ...artist }) => ({ ...artist, subtitle: plural(count, 'canción', 'canciones') }))
 }
 
+// Una playlist guardada en Mysic como tarjeta de la biblioteca. Es 'special' para no tener menú ni precarga de YouTube.
+const toMysicEntry = (playlist) => {
+  const count = playlist.tracks?.length ?? playlist.songIds?.length ?? 0
+  return { kind: 'special', mysic: true, id: playlist.id, title: playlist.title, thumbnail: thumb(playlist.artwork ?? playlist.tracks?.[0]?.thumbnail), subtitle: plural(count, 'canción', 'canciones') }
+}
+
 /**
  * Entradas de la biblioteca por tipo, con la forma de los elementos de las secciones del inicio. Usa los álbumes,
  * artistas, suscripciones y subidos del servidor y, mientras no existan, deduce álbumes y artistas de los Me gusta.
  * `repeat` son las canciones más reproducidas ("En repetición"); las dos tarjetas especiales llevan kind 'special'.
  */
-export function buildLibrary(data, { query = '', repeat = [], sort = 'recent', withSubscriptions = true } = {}) {
+export function buildLibrary(data, { mysicPlaylists = [], query = '', repeat = [], sort = 'recent', withSubscriptions = true } = {}) {
   const likedSongs = data.likedSongs ?? []
   const playlists = (data.playlists ?? []).filter((playlist) => !isYoutubeLikedList(playlist))
   const needle = query.trim().toLocaleLowerCase()
@@ -91,7 +97,9 @@ export function buildLibrary(data, { query = '', repeat = [], sort = 'recent', w
   return {
     albums: order(allAlbums.filter(keep)),
     artists: order(allArtists.filter(keep)),
-    pinned: [onRepeat, liked].filter((entry) => entry && keep(entry)),
+    // Las playlists propias de Mysic (creadas aquí o importadas de Spotify) van con las especiales, delante de las de
+    // YouTube Music, y se abren con la misma página de playlist (mysic: true).
+    pinned: [onRepeat, liked, ...mysicPlaylists.map(toMysicEntry)].filter((entry) => entry && keep(entry)),
     playlists: order(playlists.map((playlist) => ({
       kind: 'playlist', id: playlist.id, title: playlist.title, thumbnail: thumb(playlist.thumbnail), subtitle: plural(playlist.itemCount ?? 0, 'canción', 'canciones'),
     })).filter(keep)),

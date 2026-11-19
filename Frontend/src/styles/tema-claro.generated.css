@@ -1931,6 +1931,9 @@
 :root[data-theme='light'] .sx-empty {
     color: var(--sx-muted)
 }
+:root[data-theme='light'] .sx-skeleton__thumb, :root[data-theme='light'] .sx-skeleton__copy i {
+    background: linear-gradient(100deg, var(--sx-hover) 30%, color-mix(in srgb, var(--sx-text) 12%, transparent) 50%, var(--sx-hover) 70%)
+}
 :root[data-theme='light'] .sl-heading h2 {
     color: rgb(1 1 0)
 }

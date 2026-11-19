@@ -71,3 +71,20 @@ test('En repetición aparece primero solo si hay canciones', () => {
   assert.deepEqual(withRepeat.pinned.map((entry) => entry.id), [REPEAT_ID, LIKED_ID])
   assert.equal(withRepeat.pinned[0].subtitle, '2 canciones')
 })
+
+test('las playlists de Mysic (importadas de Spotify o creadas aquí) salen en la biblioteca, delante de las de YouTube', () => {
+  const mysic = [
+    { id: 'm1', title: 'Importada de Spotify', artwork: 'https://x/a.jpg', tracks: [{ id: 'a' }, { id: 'b' }] },
+    { id: 'm2', title: 'Sin portada', tracks: [{ id: 'c', thumbnail: 'https://x/c.jpg' }] },
+  ]
+  const library = buildLibrary({ playlists: [{ id: 'PLyt', title: 'De YouTube', itemCount: 3 }], likedSongs: [] }, { mysicPlaylists: mysic })
+  assert.deepEqual(library.pinned.map((entry) => entry.id), ['liked', 'm1', 'm2'])
+  assert.equal(library.pinned[1].mysic, true)
+  assert.equal(library.pinned[1].kind, 'special', 'sin menú ni precarga de YouTube')
+  assert.equal(library.pinned[1].subtitle, '2 canciones')
+  assert.equal(library.pinned[2].subtitle, '1 canción')
+  assert.deepEqual(library.playlists.map((entry) => entry.id), ['PLyt'])
+  // Buscar filtra también las de Mysic.
+  assert.deepEqual(buildLibrary({ playlists: [], likedSongs: [] }, { mysicPlaylists: mysic, query: 'spotify' }).pinned.map((entry) => entry.id), ['m1'])
+  assert.deepEqual(buildLibrary({ playlists: [], likedSongs: [] }).pinned.map((entry) => entry.id), ['liked'], 'sin playlists de Mysic no cambia nada')
+})

@@ -1,7 +1,8 @@
 import { ListPlus, LoaderCircle, Search, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import VerticalSpectrum from '../../components/VerticalSpectrum.jsx'
 import { sizedImage } from '../../lib/imageSize.js'
+import { createOverlayScrollbarRef } from '../../lib/overlayScrollbar.js'
 import { api } from '../youtube/lib/api.js'
 import { getPlaylistTrackCount, playlistHasTrack } from './playlistTracks.js'
 import { rememberSaved, targetChanges, targetsErrorMessage, withLibraryArt, withRemembered, youtubeVideoIdOf } from './youtubeTargets.js'
@@ -18,14 +19,17 @@ function useYoutubeTargets(videoId, libraryPlaylists) {
     if (!videoId) return undefined
     const controller = new AbortController()
     api.playlistTargets(videoId, controller.signal)
-      .then((data) => setState({ status: 'ready', playlists: withRemembered(withLibraryArt(data?.playlists ?? [], libraryPlaylists), videoId), error: null }))
+      .then((data) => setState({ status: 'ready', playlists: data?.playlists ?? [], error: null }))
       .catch((error) => { if (!controller.signal.aborted) setState({ status: 'error', playlists: [], error: targetsErrorMessage(error) }) })
     return () => controller.abort()
-    // La biblioteca solo aporta portadas: no hace falta volver a pedir si cambia mientras está abierto.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoId])
-  return state
+  // Las portadas y el número de canciones salen de la biblioteca, que sigue llegando por páginas mientras el diálogo
+  // está abierto: se aplican al pintar (no al recibir las playlists), así cada portada aparece en cuanto se conoce.
+  return useMemo(() => ({ ...state, playlists: withRemembered(withLibraryArt(state.playlists, libraryPlaylists), videoId) }), [libraryPlaylists, state, videoId])
 }
+
+// Barra de scroll a la izquierda de la lista (la nativa está oculta en todo Mysic; ver lib/overlayScrollbar.js).
+const listScrollbarRef = createOverlayScrollbarRef({ inset: 2, side: 'left' })
 
 function PlaylistPickerModal({ analyser, libraryPlaylists = [], onAdd, onClose, onCreate, playing, playlists, song }) {
   const [query, setQuery] = useState('')
@@ -145,10 +149,9 @@ function PlaylistPickerModal({ analyser, libraryPlaylists = [], onAdd, onClose, 
             />
           </label>
 
-          <div className="playlist-picker__list" aria-busy={youtube.status === 'loading'}>
+          <div className="playlist-picker__list" aria-busy={youtube.status === 'loading'} ref={listScrollbarRef}>
             {showYoutube && (
               <>
-                {visiblePlaylists.length > 0 && <h3 className="playlist-picker__group">YouTube Music</h3>}
                 {youtube.status === 'loading' && (
                   <p className="playlist-picker__status" role="status"><LoaderCircle className="playlist-picker__spinner" size={16} aria-hidden="true" />Cargando tus playlists…</p>
                 )}
@@ -157,7 +160,6 @@ function PlaylistPickerModal({ analyser, libraryPlaylists = [], onAdd, onClose, 
                   <p className="playlist-picker__status">Aún no tienes playlists propias en YouTube Music.</p>
                 )}
                 {visibleTargets.map(renderTarget)}
-                {visiblePlaylists.length > 0 && <h3 className="playlist-picker__group">En Mysic</h3>}
               </>
             )}
             {visiblePlaylists.map((playlist) => {

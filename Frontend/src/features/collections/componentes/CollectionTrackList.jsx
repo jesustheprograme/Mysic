@@ -24,7 +24,7 @@ export default function CollectionTrackList({
   const [dragging, setDragging] = useState(false)
 
   // Barra de scroll visible (superpuesta) en el bloque de canciones de playlists y álbumes.
-  useEffect(() => attachOverlayScrollbar(tracksRef?.current, { inset: 2 }), [tracksRef])
+  useEffect(() => attachOverlayScrollbar(tracksRef?.current, { inset: 2, side: 'left' }), [tracksRef])
 
   // Listas largas: solo se montan las filas visibles (más un margen). Las cortas y las de álbumes
   // con varios discos se renderizan completas, como siempre.

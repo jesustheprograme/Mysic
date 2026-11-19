@@ -1287,6 +1287,8 @@ function useDiscoveryPage({
                 onSearchNavigate={() => navigateTo('youtube')}
                 onAddSongFavorites={youtubeSongFavorites.addFavorites}
                 onRemoveSongFavorites={youtubeSongFavorites.removeFavorites}
+                mysicPlaylists={orderedPlaylists}
+                onOpenMysicPlaylist={openMysicPlaylist}
                 onToggleSongFavorite={toggleYoutubeSong}
                 playbackToggleNonce={youtubePlaybackToggleNonce}
                 playerCollapsed={playerCollapsed}

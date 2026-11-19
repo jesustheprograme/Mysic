@@ -18,6 +18,15 @@ const textOf = (value) => value?.simpleText ?? value?.runs?.map((run) => run.tex
 /** Las URLs de YouTube Music llevan el id de la playlist con prefijo VL; la API de edición lo quiere sin él. */
 export const barePlaylistId = (id) => String(id).replace(/^VL(?=PL|OLAK|RD|LL)/, '')
 
+/** Portada de una opción del diálogo: 	humbnails llega como lista de { thumbnails: [...] } (o directamente la lista). */
+export function optionThumbnail(option) {
+  const candidates = (Array.isArray(option?.thumbnails) ? option.thumbnails : [option?.thumbnails, option?.thumbnail])
+    .flatMap((entry) => (Array.isArray(entry?.thumbnails) ? entry.thumbnails : Array.isArray(entry) ? entry : entry ? [entry] : []))
+    .filter((candidate) => typeof candidate?.url === 'string' && candidate.url)
+  const best = [...candidates].sort((a, b) => (b.width || 0) - (a.width || 0))[0]
+  return best ? best.url : null
+}
+
 /** Playlists del diálogo de YouTube (`playlistAddToOptionRenderer`, estén donde estén en la respuesta). */
 export function parseAddToPlaylist(data) {
   const playlists = []
@@ -36,6 +45,7 @@ export function parseAddToPlaylist(data) {
         title: textOf(option.title) || 'Playlist sin título',
         contains: option.containsSelectedVideos === 'ALL',
         privacy: option.privacy ?? null,
+        thumbnail: optionThumbnail(option),
       })
     }
     for (const key in node) if (key !== 'playlistAddToOptionRenderer') walk(node[key], depth + 1)

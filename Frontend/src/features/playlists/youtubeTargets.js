@@ -19,7 +19,8 @@ export function withLibraryArt(targets, libraryPlaylists = []) {
   const library = new Map(libraryPlaylists.map((playlist) => [bareId(playlist.id), playlist]))
   return targets.filter((target) => !NOT_A_PLAYLIST.has(bareId(target.id))).map((target) => {
     const known = library.get(bareId(target.id))
-    return { ...target, thumbnail: known?.thumbnail ?? null, count: known?.count ?? known?.itemCount ?? null }
+    // La portada del propio diálogo de YouTube (la biblioteca solo trae las primeras playlists) si la biblioteca no la tiene.
+    return { ...target, thumbnail: known?.thumbnail ?? target.thumbnail ?? null, count: known?.count ?? known?.itemCount ?? null }
   })
 }
 

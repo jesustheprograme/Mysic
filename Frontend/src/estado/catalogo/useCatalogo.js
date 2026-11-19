@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { songs as fallbackSongs } from '../../data/music.js'
 import { API_URL, catalogApi } from '../../lib/api.js'
 import { persistedCache } from '../../lib/persistedCache.js'
+import { LEGACY_MYSIC_ENABLED } from '../../features/discovery/legacyAccess.js'
 
 const CATALOG_PAGE_SIZE = 250
 // La URL de la API va en la clave: las canciones guardan `audioUrl` ya resuelta contra ella.
@@ -23,7 +24,8 @@ function mergeUniqueSongs(currentSongs, incomingSongs) {
 export default function useCatalogo() {
   // Una sola lectura y parseo de la copia local (puede pesar cientos de kB).
   const initialCache = useRef(undefined)
-  if (initialCache.current === undefined) initialCache.current = persistedCache.read(CATALOG_CACHE_KEY)
+  // Con el Mysic antiguo deshabilitado el catálogo propio no se lee ni se descarga (ver legacyAccess.js).
+  if (initialCache.current === undefined) initialCache.current = LEGACY_MYSIC_ENABLED ? persistedCache.read(CATALOG_CACHE_KEY) : null
   const hasCachedLibrary = Boolean(initialCache.current?.songs?.length)
 
   const [librarySongs, setLibrarySongs] = useState(() => initialCache.current?.songs ?? [])
@@ -54,7 +56,7 @@ export default function useCatalogo() {
 
   useEffect(() => {
     const search = searchQuery.trim()
-    if (!search) {
+    if (!LEGACY_MYSIC_ENABLED || !search) {
       setSearchSongs([])
       setSearchPagination(null)
       setSearchLoading(false)
@@ -118,6 +120,10 @@ export default function useCatalogo() {
     let cancelled = false
 
     async function loadLibrary() {
+      if (!LEGACY_MYSIC_ENABLED) {
+        setLibraryLoading(false)
+        return
+      }
       try {
         const catalogSongs = await refreshLibrary()
         if (cancelled) return

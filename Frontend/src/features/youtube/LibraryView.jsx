@@ -153,7 +153,8 @@ export default function LibraryView({ controller, data, renderSongs }) {
   // Las suscripciones van detrás de los artistas: solo aparecen cuando ya no llegarán más páginas de artistas (si no,
   // cada página nueva de artistas se insertaría por encima de lo que se está viendo y el scroll saltaría).
   const withSubscriptions = isKindComplete(meta, 'artists')
-  const library = useMemo(() => buildLibrary(data, { query, repeat, sort: sortAZ ? 'az' : 'recent', withSubscriptions }), [data, query, repeat, sortAZ, withSubscriptions])
+  const mysicPlaylists = controller.mysicPlaylists
+  const library = useMemo(() => buildLibrary(data, { mysicPlaylists, query, repeat, sort: sortAZ ? 'az' : 'recent', withSubscriptions }), [data, mysicPlaylists, query, repeat, sortAZ, withSubscriptions])
   const downloaded = downloads.downloads.items
   const tabs = LIBRARY_TABS.filter((item) => item.id !== 'uploads' || library.totals.uploads > 0)
   const activeTab = tabs.some((item) => item.id === tab) ? tab : 'all'
@@ -174,7 +175,8 @@ export default function LibraryView({ controller, data, renderSongs }) {
   function open(entry) {
     if (!entry) return
     // Los Me gusta se abren como una playlist (una canción por fila), no como un bloque de tarjetas.
-    if (entry.id === LIKED_ID) controller.openLiked?.()
+    if (entry.mysic) controller.onOpenMysicPlaylist?.(entry.id)
+    else if (entry.id === LIKED_ID) controller.openLiked?.()
     else if (entry.id === REPEAT_ID) playSongs(repeat, repeat[0].id)
     else if (entry.kind === 'playlist') openPlaylist(entry.id)
     else if (entry.kind === 'album') openAlbum(entry.id)

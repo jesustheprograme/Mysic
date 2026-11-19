@@ -80,6 +80,8 @@ function YoutubeView({
   onSearchNavigate,
   onAddSongFavorites,
   onRemoveSongFavorites,
+  mysicPlaylists,
+  onOpenMysicPlaylist,
   onToggleSongFavorite,
   favoriteStoragePrefix = 'mysic:youtube',
   playbackToggleNonce = 0,
@@ -1058,6 +1060,17 @@ function YoutubeView({
       startupSyncedRef.current = false
     }
   }, [accountConnected])
+  // Las playlists de la cuenta se traen todas por detrás, página a página (la vista general solo trae la primera): así la
+  // barra lateral y Guardar en playlist las muestran todas, con su portada y su número de canciones. Un fallo la detiene.
+  const morePlaylistsPending = canLoadMore(libraryMeta, 'playlists')
+  useEffect(() => {
+    if (!morePlaylistsPending || !accountConnected) return undefined
+    const timer = setTimeout(() => { void loadMoreLibrary('playlists') }, 250)
+    return () => clearTimeout(timer)
+    // loadMoreLibrary solo usa refs y setters estables.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountConnected, libraryMeta, morePlaylistsPending])
+
   // Con la cuenta vinculada, lo marcado en YouTube Music (en el navegador o en el móvil) llega solo: al volver a Mysic y
   // cada pocos minutos con la ventana a la vista, sin esperar a abrir la Biblioteca.
   useEffect(() => {
@@ -1119,7 +1132,7 @@ function YoutubeView({
     accountNotice, landing: { refreshing: browse.loading && !isEmptyLanding(shownView.data), scope: landingReadScope, source: landingSource },
     libraryData, libraryMeta, libraryOpening, libraryStatus, loadMoreLibrary, retryAccount: () => accountLoadRef.current?.(),    downloadedIds: downloads.downloadedIds, enqueueSongs, playShuffled: playShuffledSongs, startRadio, toggleDownload,
     account, accountBusy, accountError, accountHelpOpen, actionError, browse: shownBrowse, changeTab, connectDesktopSession, connectMusicSession, desktopSessionAvailable, disconnectAccount, downloads, goBack, likedAlbumIds, openLiked,
-    likedArtistIds, likedSongIds, onAddToPlaylist, openAlbum, openArtist, openArtistSongs, openPlaylist, player, playSongRadio, playSongs,
+    likedArtistIds, likedSongIds, mysicPlaylists, onAddToPlaylist, onOpenMysicPlaylist, openAlbum, openArtist, openArtistSongs, openPlaylist, player, playSongRadio, playSongs,
     renderSongActions, searchType: browse.searchType, selectSearchEntity, setAccountHelpOpen, startAccountLink,
     officialLibraryBusy, showDownloads, startPlaylist, syncOfficialLibrary, toggleAlbumFavorite, toggleArtistFavorite, toggleSongFavorite: onToggleSongFavorite,
   }
