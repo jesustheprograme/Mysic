@@ -197,7 +197,11 @@ unsafe extern "system" fn mini_player_no_caption(
     _data: usize,
 ) -> windows::Win32::Foundation::LRESULT {
     use windows::Win32::UI::Shell::DefSubclassProc;
-    use windows::Win32::UI::WindowsAndMessaging::{GWL_STYLE, STYLESTRUCT, WM_STYLECHANGING, WS_POPUP};
+    use windows::Win32::UI::WindowsAndMessaging::{GWL_STYLE, STYLESTRUCT, WM_NCCALCSIZE, WM_STYLECHANGING, WS_POPUP};
+    // Toda la ventana es área cliente: no se reserva ni se pinta zona de título aunque el estilo vuelva.
+    if message == WM_NCCALCSIZE && wparam.0 != 0 {
+        return windows::Win32::Foundation::LRESULT(0);
+    }
     if message == WM_STYLECHANGING && wparam.0 as i32 == GWL_STYLE.0 && lparam.0 != 0 {
         let change = &mut *(lparam.0 as *mut STYLESTRUCT);
         change.styleNew = (change.styleNew & !CAPTION_STYLES) | WS_POPUP.0;
@@ -312,7 +316,8 @@ async fn open_mini_player(app: tauri::AppHandle) -> Result<(), String> {
 
     WebviewWindowBuilder::new(&app, "mini-player", mini_player_url)
         .initialization_script("window.__MYSIC_MINI_PLAYER__ = true;")
-        .title("Mysic Mini Player")
+        // Título vacío: si Windows llegara a pintar la barra un instante, no mostraría ningún texto.
+        .title("")
         .inner_size(380.0, 500.0)
         .min_inner_size(380.0, 500.0)
         .max_inner_size(380.0, 500.0)
