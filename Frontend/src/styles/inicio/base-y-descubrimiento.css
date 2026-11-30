@@ -438,7 +438,7 @@
 }
 
 .music-workspace {
-  animation: workspace-enter 220ms ease-out;
+  animation: workspace-enter 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .library-view {
@@ -571,7 +571,6 @@
   height: 1px;
   background: rgba(255, 255, 255, 0.04);
   content: '';
-  transition: opacity 170ms ease;
   pointer-events: none;
 }
 
@@ -583,9 +582,10 @@
   box-shadow: inset 0 0 0 1px rgba(194, 202, 198, 0.08);
 }
 
+/* `visibility`, no `opacity` + transición: ver la nota de collections/componentes/track-table.css. */
 .song-row:hover::after,
 .song-row:focus-within::after {
-  opacity: 0;
+  visibility: hidden;
 }
 
 .song-row:focus-visible,
@@ -620,9 +620,10 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: filter 170ms ease, transform 170ms ease;
 }
 
+/* El icono sobre la portada: `visibility`, sin transición y sin `filter`/`transform` en la imagen (el velo ya la
+   oscurece). Con `opacity: 0` + transición cada fila llevaba un nodo de efecto y animaba al pasar bajo el puntero. */
 .song-row__artwork > span {
   position: absolute;
   inset: 0;
@@ -630,16 +631,7 @@
   place-items: center;
   color: #fff;
   background: rgba(7, 9, 8, 0.56);
-  opacity: 0;
-  transition: opacity 170ms ease;
-}
-
-.song-row:hover .song-row__artwork img,
-.song-row:focus-visible .song-row__artwork img,
-.song-row--active .song-row__artwork img,
-.song-row--playing .song-row__artwork img {
-  filter: brightness(0.72);
-  transform: scale(1.025);
+  visibility: hidden;
 }
 
 .song-row:hover .song-row__artwork > span,
@@ -648,7 +640,7 @@
 .song-row--playing .song-row__artwork > span,
 .song-row--preview-loading .song-row__artwork > span,
 .song-row--preview-playing .song-row__artwork > span {
-  opacity: 1;
+  visibility: visible;
 }
 
 .loading-wave {
@@ -693,11 +685,16 @@
   transform: scale(1);
 }
 
+/* La onda anima `transform: scaleY` (compositor), no `height`: animar `height` obliga a recalcular estilo y layout
+   en cada fotograma mientras la canción suena. Medido en «Música que me gusta» con una canción sonando y sin tocar
+   nada: el hilo principal pasaba del 100 % al 47 % solo con este cambio. `height` es el máximo (20 px); la barra
+   en reposo mide 6 px (escala 0,3), como antes. */
 .loading-bar {
   width: 3px;
-  height: 6px;
+  height: 20px;
   border-radius: 3px;
   background: currentColor;
+  transform: scaleY(0.3);
   animation: loading-wave-animation 900ms ease-in-out infinite;
 }
 
@@ -716,11 +713,11 @@
 @keyframes loading-wave-animation {
   0%,
   100% {
-    height: 6px;
+    transform: scaleY(0.3);
   }
 
   50% {
-    height: 20px;
+    transform: scaleY(1);
   }
 }
 
@@ -740,7 +737,7 @@
 .song-row__copy strong {
   color: #f4f3ef;
   font-size: 14px;
-  font-weight: 590;
+  font-weight: 500;
 }
 
 .song-row__title-link,
@@ -758,7 +755,7 @@
   overflow: hidden;
   color: #f4f3ef;
   font-size: 14px;
-  font-weight: 590;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -974,7 +971,7 @@
 .player-dock__track strong {
   color: #f4f3ef;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .player-dock__track span {
@@ -1477,7 +1474,7 @@
 @keyframes workspace-enter {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from 'react'
+import { onLayoutSync } from '../../lib/layoutSync.js'
 
 export const RAIL_GAP = 18
 /** Filas que "Ver todo" suma a la fila visible del carrusel. */
@@ -34,7 +35,8 @@ export default function useRailColumns(ref, enabled = true) {
       setColumns(columnsFor(node.clientWidth, min))
     }
     measure()
-    if (typeof ResizeObserver === 'undefined') return undefined
+    const offSync = onLayoutSync(measure)
+    if (typeof ResizeObserver === 'undefined') return offSync
     // Solo importa el ancho. En la cuadrícula ventaneada de la Biblioteca el alto cambia con cada fila que se monta al
     // hacer scroll: medir entonces (getComputedStyle + clientWidth en el fotograma) forzaba un recálculo del diseño.
     const observer = new ResizeObserver(([entry]) => {
@@ -45,6 +47,7 @@ export default function useRailColumns(ref, enabled = true) {
     })
     observer.observe(node)
     return () => {
+      offSync()
       observer.disconnect()
       if (frame) cancelAnimationFrame(frame)
     }

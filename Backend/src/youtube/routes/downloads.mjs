@@ -10,8 +10,12 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { getYoutubeForUser } from '../youtube/accountLink.mjs';
 import { getYoutube } from '../youtube/client.mjs';
+import { fetchAllowedImage } from './images.mjs';
 
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+const MAX_CONCURRENT_DOWNLOADS = 3;
+const MAX_SAVED_DOWNLOADS = 1_000;
+const MAX_SAVED_BYTES = 20 * 1024 * 1024 * 1024;
 
 // Pide la carátula en mayor resolución cuando la URL lo permite
 function upscaleThumbnail(url) {
@@ -19,7 +23,7 @@ function upscaleThumbnail(url) {
   return url.replace(/=w\d+-h\d+/, '=w544-h544');
 }
 
-export function createDownloadsRouter({ dir, resolveAudioStream, invalidateStream }) {
+export function createDownloadsRouter({ dir, resolveAudioStream, invalidateStream, getYoutubeForUserFn = getYoutubeForUser, getYoutubeFn = getYoutube, maxConcurrent = MAX_CONCURRENT_DOWNLOADS, maxItems = MAX_SAVED_DOWNLOADS, maxBytes = MAX_SAVED_BYTES } = {}) {
   const router = express.Router();
   const userStates = new Map();
 
@@ -136,11 +140,9 @@ export function createDownloadsRouter({ dir, resolveAudioStream, invalidateStrea
       let hasCover = false;
       if (song.thumbnail) {
         try {
-          const coverRes = await fetch(upscaleThumbnail(song.thumbnail));
-          if (coverRes.ok) {
-            await fsp.writeFile(state.coverPath(id), Buffer.from(await coverRes.arrayBuffer()));
-            hasCover = true;
-          }
+          const { buffer } = await fetchAllowedImage(upscaleThumbnail(song.thumbnail));
+          await fsp.writeFile(state.coverPath(id), buffer);
+          hasCover = true;
         } catch {
           /* sin carátula local */
         }
@@ -199,9 +201,23 @@ export function createDownloadsRouter({ dir, resolveAudioStream, invalidateStrea
         return res.json({ status: 'done', item: publicItem(state.library.get(song.id)) });
       }
       const existing = state.jobs.get(song.id);
-      if (existing?.status === 'downloading') return res.json({ status: 'downloading' });
+      if (existing?.status === 'downloading') return res.status(409).json({ error: 'Esta canción ya se está descargando' });
+      if ([...state.jobs.values()].filter((job) => job.status === 'downloading').length >= maxConcurrent) return res.status(429).json({ error: 'Demasiadas descargas simultáneas' });
+      if (state.library.size >= maxItems) return res.status(429).json({ error: 'Se alcanzó el límite de canciones descargadas' });
+      const usedBytes = [...state.library.values()].reduce((total, item) => total + (Number(item.size) || 0), 0);
+      if (usedBytes >= maxBytes) return res.status(429).json({ error: 'Se alcanzó el límite de almacenamiento de descargas' });
 
-      const youtube = await getYoutubeForUser(req.mysicUser) ?? getYoutube();
+      // Se reserva el hueco ANTES de esperar: sin esto, varias peticiones simultáneas pasaban los controles de tope y de
+      // duplicado durante el await y arrancaban más de maxConcurrent trabajos (o dos del mismo id sobre el mismo .part).
+      const reserved = { status: 'downloading', received: 0, total: null };
+      state.jobs.set(song.id, reserved);
+      let youtube;
+      try {
+        youtube = await getYoutubeForUserFn(req.mysicUser) ?? getYoutubeFn();
+      } catch (error) {
+        if (state.jobs.get(song.id) === reserved) state.jobs.delete(song.id);
+        throw error;
+      }
       void runDownload(song, state, youtube);
       return res.status(202).json({ status: 'downloading' });
     } catch (error) {

@@ -9,6 +9,7 @@ mod lyrics_http;
 mod resolver;
 mod spotify_link;
 mod taskbar;
+mod webview_memory;
 mod youtube_session;
 
 fn automa_mysic_dir() -> PathBuf {
@@ -176,6 +177,34 @@ fn strip_native_caption(hwnd: windows::Win32::Foundation::HWND) {
     }
 }
 
+/// DWM: sin renderizado no cliente (barra y marco), sin animaciones de mostrar/ocultar (donde se veía el destello)
+/// y sin borde de color.
+#[cfg(windows)]
+fn disable_dwm_frame(hwnd: windows::Win32::Foundation::HWND) {
+    use windows::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMNCRP_DISABLED, DWMWA_BORDER_COLOR, DWMWA_NCRENDERING_POLICY,
+        DWMWA_TRANSITIONS_FORCEDISABLED,
+    };
+    unsafe {
+        let policy = DWMNCRP_DISABLED;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_NCRENDERING_POLICY,
+            &policy as *const _ as *const core::ffi::c_void,
+            core::mem::size_of_val(&policy) as u32,
+        );
+        let disabled: u32 = 1;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_TRANSITIONS_FORCEDISABLED,
+            &disabled as *const _ as *const core::ffi::c_void,
+            4,
+        );
+        let no_border: u32 = 0xFFFF_FFFE; // DWMWA_COLOR_NONE
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &no_border as *const _ as *const core::ffi::c_void, 4);
+    }
+}
+
 #[cfg(windows)]
 const CAPTION_STYLES: u32 = windows::Win32::UI::WindowsAndMessaging::WS_CAPTION.0
     | windows::Win32::UI::WindowsAndMessaging::WS_THICKFRAME.0
@@ -197,7 +226,17 @@ unsafe extern "system" fn mini_player_no_caption(
     _data: usize,
 ) -> windows::Win32::Foundation::LRESULT {
     use windows::Win32::UI::Shell::DefSubclassProc;
-    use windows::Win32::UI::WindowsAndMessaging::{GWL_STYLE, STYLESTRUCT, WM_NCCALCSIZE, WM_STYLECHANGING, WS_POPUP};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GWL_STYLE, STYLESTRUCT, WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCPAINT, WM_STYLECHANGING, WS_POPUP,
+    };
+    // Sin repintado del área no cliente: ni al crearse ni al activarse o desactivarse la ventana.
+    if message == WM_NCPAINT {
+        return windows::Win32::Foundation::LRESULT(0);
+    }
+    if message == WM_NCACTIVATE {
+        // lparam = -1: Windows cambia el estado activo sin redibujar la barra de título.
+        return DefSubclassProc(hwnd, message, wparam, windows::Win32::Foundation::LPARAM(-1));
+    }
     // Toda la ventana es área cliente: no se reserva ni se pinta zona de título aunque el estilo vuelva.
     if message == WM_NCCALCSIZE && wparam.0 != 0 {
         return windows::Win32::Foundation::LRESULT(0);
@@ -349,6 +388,7 @@ async fn open_mini_player(app: tauri::AppHandle) -> Result<(), String> {
                     let _ = windows::Win32::UI::Shell::SetWindowSubclass(hwnd, Some(mini_player_no_caption), 1, 0);
                 }
                 strip_native_caption(hwnd);
+                disable_dwm_frame(hwnd);
             })
             .map_err(|error| error.to_string())?;
         }
@@ -362,6 +402,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_oauth::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         // Copias locales de audio: se guardan en el disco del usuario y se sirven por `mysicaudio://`
         // (con soporte de Range) fuera del hilo de la interfaz.
         .setup(|app| {
@@ -403,6 +445,8 @@ pub fn run() {
             open_mini_player,
             set_mini_player_bounds,
             taskbar::set_taskbar_playback,
+            webview_memory::set_webview_idle,
+            webview_memory::mini_player_open,
             resolver::resolve_audio,
             resolver::set_client_config,
             resolver::fetch_client_config,

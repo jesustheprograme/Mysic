@@ -1,3 +1,4 @@
+import { invoke, isTauri } from '@tauri-apps/api/core'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
@@ -5,6 +6,7 @@ import App from './App.jsx'
 import { loadLightTheme } from './features/theme/lightSheet.js'
 import { readStoredTheme } from './features/theme/themeModel.js'
 import { API_URL } from './lib/api.js'
+import { startIdleMemory } from './lib/idleMemory.js'
 import { startWarmup } from './lib/warmup.js'
 
 // Solo la aplicación principal: el mini reproductor, el login de escritorio y la demo
@@ -30,6 +32,13 @@ if (isMainApp) {
     </StrictMode>,
   )
 })
+
+// App de escritorio: con la ventana minimizada o sin foco un rato, el WebView suelta la memoria que retiene (lib/idleMemory.js).
+if (isMainApp && (isTauri() || window.__TAURI_INTERNALS__)) {
+  startIdleMemory({ invoke })
+  // Actualizaciones: búsqueda silenciosa al poco de arrancar y cada 6 horas (features/updates). Siempre opcionales.
+  import('./features/updates/appUpdate.js').then((updates) => updates.startUpdateChecks()).catch(() => {})
+}
 
 if (isMainApp) {
   startWarmup({

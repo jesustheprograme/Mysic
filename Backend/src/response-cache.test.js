@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { createResponseCache } = require('./response-cache')
+const { createInvalidateOnFinish, createResponseCache } = require('./response-cache')
 
 function fakeRes() {
   const headers = {}
@@ -84,4 +84,21 @@ test('acota usuarios y entradas por usuario', () => {
   request(cache, { userId: 'u3', url: '/a' })
   request(cache, { userId: 'u3', url: '/b' })
   assert.equal(request(cache, { userId: 'u3', url: '/a' }).reachedHandler, true)
+})
+test('invalidateOnFinish vacía las cachés solo con peticiones que modifican y terminan bien', () => {
+  const cleared = []
+  const cache = { invalidate: (id) => cleared.push(id) }
+  const middleware = createInvalidateOnFinish(() => [cache, undefined])
+  const run = (method, statusCode) => {
+    const handlers = []
+    middleware({ method, mysicUser: { _id: 'u1' } }, { statusCode, once: (_event, handler) => handlers.push(handler) }, () => {})
+    handlers.forEach((handler) => handler())
+  }
+  run('GET', 200)
+  run('HEAD', 200)
+  assert.deepEqual(cleared, [], 'un GET repetido (p. ej. /account) no debe vaciar nada')
+  run('DELETE', 500)
+  assert.deepEqual(cleared, [], 'una petición fallida no vacía')
+  run('DELETE', 200)
+  assert.deepEqual(cleared, ['u1'])
 })

@@ -39,18 +39,26 @@ export function attachOverlayScrollbar(scroller, { inset = 2, side = 'right' } =
     metrics = { top, height, visible: true }
   }
 
+  // Solo se escribe lo que cambió: al desplazar, lo normal es que varíe únicamente el transform.
+  const written = { display: '', left: '', top: '', height: '', transform: '' }
+  const write = (property, value) => {
+    if (written[property] === value) return
+    written[property] = value
+    thumb.style[property] = value
+  }
+
   const paint = () => {
     frame = 0
     if (!metrics.visible || !rect) {
-      thumb.style.display = 'none'
+      write('display', 'none')
       return
     }
-    thumb.style.display = ''
+    write('display', '')
     // 6 px de ancho; `inset` es la separación con el borde (0 = pegada al borde) y `side` el lado: derecho o izquierdo.
-    thumb.style.left = `${side === 'left' ? rect.left + inset : rect.right - 6 - inset}px`
-    thumb.style.top = `${rect.top + EDGE}px`
-    thumb.style.height = `${metrics.height}px`
-    thumb.style.transform = `translateY(${metrics.top}px)`
+    write('left', `${side === 'left' ? rect.left + inset : rect.right - 6 - inset}px`)
+    write('top', `${rect.top + EDGE}px`)
+    write('height', `${metrics.height}px`)
+    write('transform', `translateY(${metrics.top}px)`)
   }
 
   const schedule = () => {
@@ -95,7 +103,9 @@ export function attachOverlayScrollbar(scroller, { inset = 2, side = 'right' } =
     schedule()
   }
 
+  let lastScroll = 0
   const onScroll = () => {
+    lastScroll = performance.now()
     // Al empezar a desplazarse (barra aún oculta) se mide de nuevo: el panel pudo moverse sin cambiar de tamaño (p. ej.
     // la animación de entrada del reproductor). Una sola lectura por gesto, no una por fotograma.
     if (thumb.classList.contains('overlay-scrollbar--visible')) read()
@@ -124,7 +134,10 @@ export function attachOverlayScrollbar(scroller, { inset = 2, side = 'right' } =
   // ella en el DOM): al cambiar el elemento bajo el puntero se vuelve a comprobar y, si quedó tapada, se oculta.
   let overFrame = 0
   const onOver = () => {
-    if (overFrame || drag || !thumb.classList.contains('overlay-scrollbar--visible')) return
+    // Mientras la lista se desplaza, el elemento bajo el puntero cambia en cada fotograma sin que se abra ningún panel:
+    // comprobarlo entonces es un hit-test con layout por fotograma (medido: 124 ms en 7 s de scroll en «Música que me gusta»).
+    // El scroll ya hizo su comprobación al empezar.
+    if (overFrame || drag || performance.now() - lastScroll < 250 || !thumb.classList.contains('overlay-scrollbar--visible')) return
     overFrame = requestAnimationFrame(() => {
       overFrame = 0
       checkCovered()

@@ -1,0 +1,98 @@
+/* Coreografía de movimiento de Mysic escritorio (skill motion-design, personalidad «Corporate»).
+   Firma: salida suave y sin rebote (--mv-ease); entradas más largas que salidas; solo opacity/transform
+   (nada que fuerce layout). Cada animación usa `backwards` para no dejar estado final. */
+:root {
+  --mv-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --mv-ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* ---------- Controlador derecho (reproductor): contraer / desplegar ----------
+   Antes se animaba la columna del grid (`grid-template-columns`): cada fotograma recalculaba el diseño de TODA la
+   página (tabla de canciones incluida) y el contenido del cajón cambiaba de golpe → parpadeo.
+   Ahora el cambio se hace una sola vez y lo anima el compositor con View Transitions (ver lib/dockTransition.js):
+   el cajón es una imagen que cambia de ancho (recortada, sin reescalar) y el resto de la página funde en 220 ms.
+   La clase `dock-vt` solo existe durante la transición. */
+html.dock-vt .music-app,
+html.dock-vt .music-app--sidebar-collapsed {
+  transition: none;
+}
+
+/* OJO: no tocar `animation` del cajón aquí. Poner `animation: none` durante la transición y quitarlo al acabar
+   hacía que `player-drawer-enter` (desplazamiento + blur) se reprodujera de nuevo al final: ese era el «rebote». */
+html.dock-vt .player-dock:not(.player-dock--suppressed) {
+  view-transition-name: player-dock;
+}
+
+html.dock-vt::view-transition-group(root) {
+  animation-duration: 200ms;
+  animation-timing-function: var(--mv-ease);
+}
+
+html.dock-vt::view-transition-old(root),
+html.dock-vt::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
+html.dock-vt::view-transition-group(player-dock) {
+  animation-duration: 360ms;
+  animation-timing-function: var(--mv-ease);
+  overflow: clip;
+}
+
+/* Sin reescalar: cada estado conserva su tamaño real, anclado al borde izquierdo del cajón, y el grupo lo recorta. */
+html.dock-vt::view-transition-old(player-dock),
+html.dock-vt::view-transition-new(player-dock) {
+  inline-size: auto;
+  block-size: 100%;
+  object-fit: none;
+  object-position: left top;
+  animation-duration: 360ms;
+  animation-timing-function: var(--mv-ease);
+}
+
+/* El estado que se va sale algo antes que el que llega: nunca se ven los dos a plena opacidad. */
+html.dock-vt::view-transition-old(player-dock) { animation-duration: 200ms; animation-timing-function: var(--mv-ease-in); }
+html.dock-vt::view-transition-new(player-dock) { animation-delay: 60ms; animation-fill-mode: backwards; }
+
+/* Botón de contraer: pulsación con respuesta. */
+.player-dock__collapse svg {
+  transition: transform 200ms var(--mv-ease);
+}
+
+.player-dock__collapse:active svg { transform: scale(0.88); }
+
+/* ---------- Álbum / playlist: carga del contenido ----------
+   Héroe primero (portada y título), la lista justo detrás, la flecha de volver la última.
+   Solo se animan 4 contenedores: las filas (miles, con ventana) no se tocan. */
+.collection-detail__summary {
+  animation: cd-summary-in 380ms var(--mv-ease) 40ms backwards;
+}
+
+.collection-detail__tracks {
+  animation: cd-tracks-in 360ms var(--mv-ease) 120ms backwards;
+}
+
+.collection-detail__back {
+  animation: cd-summary-in 300ms var(--mv-ease) 160ms backwards;
+}
+
+.collection-detail__search {
+  animation: cd-tracks-in 320ms var(--mv-ease) 200ms backwards;
+}
+
+@keyframes cd-summary-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.99); }
+}
+
+@keyframes cd-tracks-in {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collection-detail__summary,
+  .collection-detail__tracks,
+  .collection-detail__back,
+  .collection-detail__search {
+    animation: none;
+  }
+}

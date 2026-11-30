@@ -1,0 +1,145 @@
+/* Aviso flotante de actualización: abajo y centrado, lejos del buscador y de la barra de título. */
+.update-banner {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(640px, calc(100vw - 32px));
+  padding: 9px 10px 9px 14px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 12px;
+  background: #101312;
+  box-shadow: 0 14px 36px rgb(0 0 0 / 0.5);
+  color: #e7e9e5;
+  font-size: 13px;
+  translate: -50% 0;
+  animation: update-banner-in 320ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.update-banner--error {
+  border-color: rgb(255 138 122 / 0.45);
+}
+
+.update-banner__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.update-banner__title {
+  font-weight: 650;
+}
+
+.update-banner__detail {
+  color: #9ba3a0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.update-banner__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.update-banner__primary,
+.update-banner__ghost,
+.update-banner__close {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.update-banner__primary {
+  padding: 0 12px;
+  background: #8b7cf6;
+  color: #0c0e0d;
+  font-weight: 650;
+}
+
+.update-banner__primary:hover {
+  background: #a094f8;
+}
+
+.update-banner__ghost {
+  padding: 0 10px;
+  background: transparent;
+  color: #c9cecb;
+}
+
+.update-banner__close {
+  justify-content: center;
+  width: 30px;
+  background: transparent;
+  color: #8f9795;
+}
+
+.update-banner__ghost:hover,
+.update-banner__close:hover {
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+}
+
+.update-banner__primary:focus-visible,
+.update-banner__ghost:focus-visible,
+.update-banner__close:focus-visible {
+  outline: 2px solid #8b7cf6;
+  outline-offset: 2px;
+}
+
+.update-banner__bar {
+  flex: none;
+  width: 160px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.12);
+}
+
+.update-banner__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #8b7cf6;
+  transform-origin: left center;
+  transition: transform 200ms ease-out;
+}
+
+.update-banner__bar--unknown > span {
+  animation: update-banner-unknown 1.2s ease-in-out infinite;
+}
+
+@keyframes update-banner-in {
+  from {
+    opacity: 0;
+    translate: -50% 10px;
+  }
+}
+
+@keyframes update-banner-unknown {
+  0% { translate: -100% 0; }
+  100% { translate: 340% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-banner,
+  .update-banner__bar--unknown > span {
+    animation: none;
+  }
+
+  .update-banner__bar > span {
+    transition: none;
+  }
+}

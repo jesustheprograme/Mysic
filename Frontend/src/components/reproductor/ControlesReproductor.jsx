@@ -1,9 +1,12 @@
-import { LoaderCircle, MoreVertical, Pause, Play, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { LoaderCircle, Pause, Play, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import { createOverlayScrollbarRef } from '../../lib/overlayScrollbar.js'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import ArtworkImage from '../ArtworkImage.jsx'
 import VerticalSpectrum from '../VerticalSpectrum.jsx'
+import useWindowedRows from '../../features/collections/hooks/useWindowedRows.js'
+import { shouldWindow } from '../../features/collections/hooks/windowMath.js'
 import { groupQueue } from './queueGroups.js'
+import SongMoreButton from '../../features/youtube/SongMoreButton.jsx'
 import { sizedImage } from '../../lib/imageSize.js'
 import { formatTime, isRealAlbum, UNKNOWN_ARTIST } from './utilidadesReproductor.js'
 
@@ -97,21 +100,25 @@ export function PlayerPanelContent({ album, albumId, artwork, artist, artistId, 
   )
 }
 
+// Los «⋮» de cada canción abren las mismas opciones que en las filas del Inicio (SongMoreButton → menú único de la
+// vista). Va como hermano del botón de la fila, no dentro: un botón dentro de un botón no es HTML válido.
 const QueueItem = memo(function QueueItem({ index, isActive, item, onSelect }) {
   return (
-    <button
-      className={`player-dock__queue-item${isActive ? ' player-dock__queue-item--active' : ''}`}
-      type="button"
-      onClick={() => onSelect(item, index)}
-    >
-      <img src={sizedImage(item.artwork, 36)} alt="" width="36" height="36" loading="lazy" decoding="async" />
-      <span>
-        <strong>{item.title}</strong>
-        <small>{item.artist}</small>
-      </span>
-      <time>{formatTime(item.durationSeconds)}</time>
-      <MoreVertical size={16} aria-hidden="true" />
-    </button>
+    <div className="player-dock__queue-row">
+      <button
+        className={`player-dock__queue-item${isActive ? ' player-dock__queue-item--active' : ''}`}
+        type="button"
+        onClick={() => onSelect(item, index)}
+      >
+        <img src={sizedImage(item.artwork, 36)} alt="" width="36" height="36" loading="lazy" decoding="async" />
+        <span>
+          <strong>{item.title}</strong>
+          <small>{item.artist}</small>
+        </span>
+        <time>{formatTime(item.durationSeconds)}</time>
+      </button>
+      <SongMoreButton className="song-more--queue" song={item} />
+    </div>
   )
 })
 
@@ -152,6 +159,11 @@ export const PlayerQueue = memo(function PlayerQueue({ activeIndex = null, activ
   const activeSong = activeIndex !== null ? queue[activeIndex] : queue.find((item) => item.id === activeTrackId)
   const activeKey = groups && activeSong ? groupQueue([activeSong], tab)[0]?.key : null
   const onOpen = tab === 'album' ? onAlbumSelect : onArtistSelect
+  // Una cola de miles de canciones (se reproduce «Música que me gusta» entera) montaba una fila de ~10 nodos por canción:
+  // 63 000 nodos en el panel, con recálculos de estilo de ~300 ms en cada actualización del tiempo. Solo se montan las visibles.
+  const rowsRef = useRef(null)
+  const rows = useWindowedRows({ count: queue.length, enabled: tab === 'queue' && shouldWindow({ count: queue.length }), listRef: rowsRef })
+  const visibleQueue = rows.isWindowed ? queue.slice(rows.start, rows.end) : queue
 
   return (
     <section className="player-dock__queue" aria-labelledby="player-queue-title">
@@ -175,19 +187,24 @@ export const PlayerQueue = memo(function PlayerQueue({ activeIndex = null, activ
           ? groups.length
             ? groups.map((group) => <QueueGroupItem group={group} isActive={group.key === activeKey} key={group.key} kind={tab} onOpen={onOpen} />)
             : <p className="player-dock__queue-empty">{tab === 'album' ? 'Las canciones de la cola no indican álbum.' : 'Las canciones de la cola no indican artista.'}</p>
-          : queue.map((item, index) => {
-            const isActive = activeIndex === index || (activeIndex === null && item.id === activeTrackId)
+          : (
+            <div className="player-dock__queue-rows" ref={rowsRef} style={rows.isWindowed ? { paddingTop: rows.paddingTop, paddingBottom: rows.paddingBottom } : undefined}>
+              {visibleQueue.map((item, offset) => {
+                const index = (rows.isWindowed ? rows.start : 0) + offset
+                const isActive = activeIndex === index || (activeIndex === null && item.id === activeTrackId)
 
-            return (
-              <QueueItem
-                index={index}
-                isActive={isActive}
-                item={item}
-                key={item.id}
-                onSelect={onQueueSelect}
-              />
-            )
-          })}
+                return (
+                  <QueueItem
+                    index={index}
+                    isActive={isActive}
+                    item={item}
+                    key={item.id}
+                    onSelect={onQueueSelect}
+                  />
+                )
+              })}
+            </div>
+          )}
       </div>
     </section>
   )
@@ -314,7 +331,7 @@ export function CompactPlaybackTime({ currentTime, duration }) {
 export function CompactNowPlaying({ analyser, currentTime, duration, hasAudio, isPlaying, onExpand, onNext, onPrevious, onTogglePlayback, track }) {
   return (
     <div className="player-dock__compact-now-playing">
-      <img className="player-dock__compact-now-playing-artwork" src={track.artwork} alt="" />
+      <img className="player-dock__compact-now-playing-artwork" src={track.artwork} alt="" fetchPriority="high" decoding="async" />
       <CompactTransport
         hasAudio={hasAudio}
         isPlaying={isPlaying}

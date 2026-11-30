@@ -1,6 +1,32 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canAutoload, carryMissing, initialMoreState, isEndOfFeed, isTransientFailure, MAX_MORE_PAGES, mergeShelves, moreReducer } from './homeMore.js'
+import { AUTOLOAD_FIRST_DELAY_MS, AUTOLOAD_GAP_MS, autoloadDelay, canAutoload, carryMissing, initialMoreState, isEndOfFeed, isTransientFailure, MAX_MORE_PAGES, mergeShelves, moreReducer } from './homeMore.js'
+
+test('autoloadDelay: la primera página espera a que el Inicio respire y las demás van espaciadas (nunca en ráfaga)', () => {
+  assert.equal(autoloadDelay(0), AUTOLOAD_FIRST_DELAY_MS)
+  assert.equal(autoloadDelay(1), AUTOLOAD_GAP_MS)
+  assert.equal(autoloadDelay(5), AUTOLOAD_GAP_MS)
+  assert.ok(AUTOLOAD_GAP_MS > 0 && AUTOLOAD_FIRST_DELAY_MS >= AUTOLOAD_GAP_MS)
+})
+
+test('la carga automática recorre todas las páginas una a una y se detiene sola (tope, fallo o fin)', () => {
+  let state = initialMoreState('t0')
+  let requests = 0
+  // Simula el bucle de LandingView: mientras canAutoload, se pide la página siguiente.
+  while (canAutoload(state) && requests < 20) {
+    requests += 1
+    state = moreReducer(state, { type: 'start' })
+    state = moreReducer(state, { type: 'success', shelves: [{ title: `S${requests}`, items: [] }], continuation: `t${requests}` })
+  }
+  assert.equal(requests, MAX_MORE_PAGES, 'se detiene en el tope de páginas')
+  assert.equal(state.shelves.length, MAX_MORE_PAGES)
+  assert.equal(canAutoload(state), false)
+
+  let failing = moreReducer(moreReducer(initialMoreState('t'), { type: 'start' }), { type: 'failure', reason: 'error' })
+  assert.equal(canAutoload(failing), false, 'un fallo detiene la carga automática')
+  failing = moreReducer(failing, { type: 'retry' })
+  assert.equal(canAutoload(failing), true, 'y solo un reintento explícito la reanuda')
+})
 
 test('un 502 con páginas ya cargadas es el final del Inicio: sin aviso, sin token y sin reintento', () => {
   assert.equal(isEndOfFeed({ pages: 4, status: 502 }), true)

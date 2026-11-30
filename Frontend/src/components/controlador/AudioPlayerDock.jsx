@@ -37,7 +37,7 @@ function AudioPlayerDock(props) {
     onToggleLike: onToggleFavorite,
     onTogglePlayback: player.togglePlayback,
   })
-  const accent = useArtworkAccent(track.artwork)
+  const accent = useArtworkAccent(track.artwork, { keepPrevious: true })
   useAmbientAccent(accent)
   const dockStyle = accent ? { ...player.playerStyle, '--player-accent': accent } : player.playerStyle
 

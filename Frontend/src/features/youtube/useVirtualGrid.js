@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { onLayoutSync } from '../../lib/layoutSync.js'
 import { CARD_META_PX, fluidGrid, GRID_COLUMN_GAP, GRID_ROW_GAP, visibleRowBand, windowFromBand } from './virtualGrid.js'
 
 // Última cuadrícula medida, por tipo de tarjeta. Al volver de un álbum o artista el primer render ya reserva
@@ -121,8 +122,10 @@ export default function useVirtualGrid({ aspect = 1, columnGap = GRID_COLUMN_GAP
     const app = node.closest('.music-app')
     const classes = typeof MutationObserver === 'undefined' || !app ? null : new MutationObserver(schedule)
     classes?.observe(app, { attributeFilter: ['class'], attributes: true })
+    const offSync = onLayoutSync(() => apply(false))
 
     return () => {
+      offSync()
       shiftRef.current = null
       if (frame) cancelAnimationFrame(frame)
       window.removeEventListener('scroll', schedule, listening)

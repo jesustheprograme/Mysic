@@ -72,8 +72,9 @@
   z-index: 1;
   top: 0;
   bottom: 0;
-  left: -28px;
-  width: 28px;
+  /* Puente fino hasta el botón de contraer: con 28 px tapaba el borde derecho del contenido (el «…» de las filas). */
+  left: -12px;
+  width: 12px;
   content: '';
 }
 
@@ -82,8 +83,9 @@
   z-index: 3;
   top: 34px;
   bottom: 34px;
-  left: -28px;
-  width: 28px;
+  /* Solo una tira fina junto al borde: con 28 px tapaba el «…» y el corazón de las filas del borde derecho y les robaba el cursor. */
+  left: -12px;
+  width: 12px;
 }
 
 .player-dock__collapse {
@@ -306,7 +308,7 @@
 }
 
 .player-dock__compact-title {
-  font-family: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  font-family: 'Urbanist Variable', ui-sans-serif, system-ui, sans-serif;
   font-weight: 500;
 }
 
@@ -332,7 +334,7 @@
 .playlist-picker__item small,
 .playlist-live-preview strong,
 .song-row__catalog-link--album {
-  font-family: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  font-family: 'Urbanist Variable', ui-sans-serif, system-ui, sans-serif;
 }
 
 .home-page .home-shelf-card__meta strong,
@@ -656,7 +658,7 @@
 .player-dock__track strong {
   color: #f4f3ef;
   font-size: 14px;
-  font-weight: 590;
+  font-weight: 500;
 }
 
 .player-dock__track span {
@@ -969,6 +971,12 @@ button.player-dock__link:focus-visible {
   scrollbar-gutter: stable;
 }
 
+/* Filas de la pestaña «Cola»: la lista que se ventanea (el relleno de arriba y abajo va como padding de este contenedor). */
+.player-dock__queue-rows {
+  display: grid;
+  gap: 3px;
+}
+
 .player-dock__queue-list::-webkit-scrollbar {
   width: 4px;
 }
@@ -987,7 +995,8 @@ button.player-dock__link:focus-visible {
   min-width: 0;
   min-height: 46px;
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto 16px;
+  /* La última columna es el hueco del «⋮» (SongMoreButton), que va encima, en el borde derecho de la fila. */
+  grid-template-columns: 36px minmax(0, 1fr) auto 32px;
   align-items: center;
   gap: 9px;
   padding: 4px 0;
@@ -1001,8 +1010,24 @@ button.player-dock__link:focus-visible {
   color: #f4f3ef;
 }
 
-.player-dock__queue-item:hover {
+.player-dock__queue-item:hover,
+.player-dock__queue-row:hover > .player-dock__queue-item {
   background: rgba(255, 255, 255, 0.035);
+}
+
+.player-dock__queue-row:hover > .player-dock__queue-item { color: #f4f3ef; }
+
+/* Fila de la cola + su «⋮». El botón queda siempre visible (como el icono que había) y entero dentro de la lista:
+   el círculo del hover cabe en los 32 px reservados y no lo recorta el overflow de la lista. */
+.player-dock__queue-row { position: relative; min-width: 0; }
+.player-dock__queue-row .song-more--queue {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 28px;
+  height: 28px;
+  transform: translateY(-50%);
+  opacity: 1;
 }
 
 .player-dock__queue-item img {
@@ -1028,7 +1053,7 @@ button.player-dock__link:focus-visible {
 .player-dock__queue-item strong {
   color: inherit;
   font-size: 14px;
-  font-weight: 590;
+  font-weight: 500;
 }
 
 .player-dock__queue-item small,

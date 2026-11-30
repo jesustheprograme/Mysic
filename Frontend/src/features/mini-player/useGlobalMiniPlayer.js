@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent } from 'react'
-import { claimMiniPlayer, ownsMiniPlayer, listenToMiniPlayerCommands, publishPlaybackState } from './playerBridge.ts'
+import { claimMiniPlayer, MINI_QUEUE_LIMIT, ownsMiniPlayer, listenToMiniPlayerCommands, publishPlaybackState } from './playerBridge.ts'
 import { openMiniPlayerWindow } from './openMiniPlayerWindow.tsx'
 
 const adaptTrack = (song) => song ? ({
@@ -12,7 +12,8 @@ export default function useGlobalMiniPlayer(player, browse) {
   const publish = useCallback(() => {
     publishPlaybackState({
       track: adaptTrack(player.currentSong),
-      queue: player.queue.map(adaptTrack),
+      // Solo las primeras: el mini reproductor no muestra más y adaptar toda la cola en cada tick es O(n).
+      queue: player.queue.slice(0, MINI_QUEUE_LIMIT).map(adaptTrack),
       currentTime: player.currentTime,
       duration: player.progressMax,
       isPlaying: player.isPlaying,

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { runDockTransition } from '../../lib/dockTransition.js'
 import { attachOverlayScrollbar } from '../../lib/overlayScrollbar.js'
 import '../../styles/home.css'
 import { Download, LoaderCircle, Trash2 } from 'lucide-react'
@@ -441,6 +442,7 @@ function useDiscoveryPage({
   const [mobileBrandHidden, setMobileBrandHidden] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [playerCollapsed, setPlayerCollapsed] = useState(false)
+  const togglePlayerCollapsed = () => runDockTransition(() => setPlayerCollapsed((collapsed) => !collapsed))
   const [discoveryLoading, setDiscoveryLoading] = useState(false)
   const [discoveryMix, setDiscoveryMix] = useState([])
   const [selectedSongContext, setSelectedSongContext] = useState(null)
@@ -1210,6 +1212,7 @@ function useDiscoveryPage({
                   : null}
                 onPlaybackToggle={() => setPlaybackToggleNonce((nonce) => nonce + 1)}
                 onReorderPlaylist={onReorderPlaylist}
+                onSetTrackInPlaylist={onSetTrackInPlaylist}
                 onSongSelect={selectSong}
                 onToggleFavorite={toggleSongFavorite}
                 onTogglePinned={togglePlaylistPinned}
@@ -1271,7 +1274,7 @@ function useDiscoveryPage({
                   setPlaybackOwner('youtube')
                 }}
                 onPlaybackStateChange={updateYoutubePlaybackState}
-                onPlayerCollapseToggle={() => setPlayerCollapsed((collapsed) => !collapsed)}
+                onPlayerCollapseToggle={togglePlayerCollapsed}
                 onQueueEnd={() => advancePlaybackFrom(
                   youtubePlaybackState.currentSong
                     ? { ...youtubePlaybackState.currentSong, source: 'youtube' }
@@ -1289,6 +1292,7 @@ function useDiscoveryPage({
                 onRemoveSongFavorites={youtubeSongFavorites.removeFavorites}
                 mysicPlaylists={orderedPlaylists}
                 onOpenMysicPlaylist={openMysicPlaylist}
+                onSetTrackInPlaylist={onSetTrackInPlaylist}
                 onToggleSongFavorite={toggleYoutubeSong}
                 playbackToggleNonce={youtubePlaybackToggleNonce}
                 playerCollapsed={playerCollapsed}
@@ -1358,7 +1362,7 @@ function useDiscoveryPage({
           onQueueSelect={(song) => playContextSong(song, playbackSongs)}
           liked={combinedLikedSongIds.has(selectedSong.id)}
           onToggleFavorite={(liked) => toggleSongFavorite(selectedSong.id, liked, selectedSong)}
-          onToggleCollapsed={() => setPlayerCollapsed((collapsed) => !collapsed)}
+          onToggleCollapsed={togglePlayerCollapsed}
           playbackToggleNonce={playbackToggleNonce}
           queue={playbackQueue}
           suppressed={Boolean(spotlightArtist) || playbackOwner !== 'local'}

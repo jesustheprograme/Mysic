@@ -37,6 +37,10 @@ const CHANNEL_NAME = 'mysic-mini-player-v1'
 const SNAPSHOT_KEY = 'mysic-mini-player-snapshot-v1'
 const PLAYBACK_EVENT = 'mysic://playback-state'
 const COMMAND_EVENT = 'mysic://mini-command'
+// El mini reproductor solo enseña las 10 primeras («A continuación») y las 16 primeras («Relacionado») de la cola. Mandarle
+// la cola entera (6 294 canciones al reproducir «Música que me gusta») costaba serializar más de 1 MB a `localStorage` y por IPC
+// ~8 veces por segundo: 3,1 s de cada 8 s de la app en reposo, medido.
+export const MINI_QUEUE_LIMIT = 16
 const PLAYBACK_PUBLISH_INTERVAL = 120
 const SNAPSHOT_PERSIST_INTERVAL = 500
 
@@ -97,8 +101,11 @@ async function deliverPlaybackState(snapshot: PlaybackSnapshot) {
   }
 }
 
-export async function publishPlaybackState(snapshot: PlaybackSnapshot, source: 'mysic' | 'global' = 'mysic') {
+export async function publishPlaybackState(fullSnapshot: PlaybackSnapshot, source: 'mysic' | 'global' = 'mysic') {
   if (!ownsMiniPlayer(source)) return
+  const snapshot = fullSnapshot.queue.length > MINI_QUEUE_LIMIT
+    ? { ...fullSnapshot, queue: fullSnapshot.queue.slice(0, MINI_QUEUE_LIMIT) }
+    : fullSnapshot
   const criticalState = `${snapshot.track?.id ?? ''}:${snapshot.isPlaying}`
   const now = Date.now()
   const shouldPublishNow = criticalState !== lastCriticalState

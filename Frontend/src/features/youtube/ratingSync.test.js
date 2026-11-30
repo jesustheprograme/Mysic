@@ -45,6 +45,25 @@ test('push: un fallo pasajero se reintenta una vez; un rechazo no', async () => 
   assert.equal(always, 2, 'un reintento y se rinde')
 })
 
+test('push: like y unlike del mismo elemento se serializan y el fallo viejo no borra la marca nueva', async () => {
+  let releaseFirst
+  const calls = []
+  const sync = createRatingSync({ request: (kind, id, on) => {
+    calls.push(on)
+    if (on) return new Promise((resolve, reject) => { releaseFirst = () => reject(httpError(403)) })
+    return Promise.resolve()
+  } })
+  const like = sync.push('song', 'abc', true)
+  const unlike = sync.push('song', 'abc', false)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(calls, [true])
+  releaseFirst()
+  assert.equal(await like, 'failed')
+  assert.equal(await unlike, 'synced')
+  assert.deepEqual(calls, [true, false])
+  assert.equal(sync.recent('song', 'abc'), false)
+})
+
 test('recent: la marca caduca a los dos minutos', async () => {
   let clock = 1_000
   const sync = createRatingSync({ now: () => clock, request: async () => {} })

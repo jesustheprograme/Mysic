@@ -591,7 +591,7 @@ input:focus-visible {
 .album-card__meta strong {
   color: var(--text);
   font-size: 14px;
-  font-weight: 680;
+  font-weight: 500;
 }
 
 .album-card__meta span {
@@ -717,7 +717,7 @@ input:focus-visible {
 .track-row__copy strong {
   color: var(--text);
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .track-row__copy small,

@@ -27,7 +27,8 @@ function PlaylistDeleteModal({ deleting, onCancel, onConfirm, playlist }) {
         </span>
         <h2 id="playlist-delete-title">¿Eliminar playlist?</h2>
         <p>
-          <strong>{playlist.title}</strong> desaparecerá de tu biblioteca. Esta acción no se puede deshacer.
+          <strong>{playlist.title}</strong> desaparecerá de tu biblioteca
+          {playlist.youtubePlaylistId ? ' y también de tu cuenta de YouTube Music' : ''}. Esta acción no se puede deshacer.
         </p>
         <div className="playlist-delete-modal__actions">
           <button className="playlist-button playlist-button--quiet" type="button" disabled={deleting} onClick={onCancel}>

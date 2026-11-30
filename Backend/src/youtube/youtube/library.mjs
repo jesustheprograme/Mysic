@@ -111,8 +111,19 @@ function albumArtist(renderer, subtitle) {
     .find((part) => part && !/^(álbum|album|single|ep|sencillo|podcast)$/i.test(part) && !/^(19|20)\d{2}$/.test(part)) || '';
 }
 
+// Listas del sistema que aparecen en la cuadrícula de playlists pero no son playlists normales.
+const SYSTEM_PLAYLIST_IDS = new Set(['LM', 'SE']);
+
+/** "73 pistas" / "12 canciones" / "5 songs" → 73 / 12 / 5; 0 si el subtítulo no trae número de elementos (igual que browse.mjs). */
+export function playlistItemCount(subtitle) {
+  const match = /(\d[\d.,]*)\s*(pistas?|canciones|cancion|songs?|tracks?|elementos|items?)/i.exec(String(subtitle || ''));
+  if (!match) return 0;
+  const count = Number(match[1].replace(/[.,]/g, ''));
+  return Number.isFinite(count) ? count : 0;
+}
+
 function mapLibraryRenderer(renderer, expectedKind) {
-  const expectedIdKind = expectedKind === 'artist' ? 'artist' : 'album';
+  const expectedIdKind = expectedKind === 'artist' ? 'artist' : expectedKind === 'playlist' ? 'playlist' : 'album';
   const id = browseIds(renderer).find((candidate) => classifyLibraryId(candidate) === expectedIdKind);
   if (!id) return null;
 
@@ -120,6 +131,13 @@ function mapLibraryRenderer(renderer, expectedKind) {
   if (!title) return null;
   const subtitle = cleanSubtitle(subtitleValue(renderer));
   const thumbnail = bestThumbnail(renderer);
+
+  if (expectedKind === 'playlist') {
+    // Mismo formato que las playlists ya interpretadas (browse.mjs, mapLibraryPlaylists): el id sin el prefijo «VL».
+    const playlistId = id.replace(/^VL/, '');
+    if (!playlistId || SYSTEM_PLAYLIST_IDS.has(playlistId)) return null;
+    return { id: playlistId, title, description: subtitle, itemCount: playlistItemCount(subtitle), thumbnail };
+  }
 
   if (expectedKind === 'artist') {
     return { id, name: title, thumbnail, ...(subtitle ? { subtitle } : {}) };

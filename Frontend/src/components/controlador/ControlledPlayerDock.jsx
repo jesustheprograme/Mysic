@@ -57,7 +57,7 @@ function ControlledPlayerDock({ collapsed = false, externalPlayback, liked = fal
   const progress = duration > 0 ? Math.min((currentTime / duration) * 100, 100) : 0
   const artwork = playerArtworkUrl(track.artwork)
   const displayedTrack = artwork === track.artwork ? track : { ...track, artwork }
-  const accent = useArtworkAccent(artwork)
+  const accent = useArtworkAccent(artwork, { keepPrevious: true })
   useAmbientAccent(accent)
   const playerStyle = {
     '--mobile-player-progress': `${progress}%`,

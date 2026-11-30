@@ -61,4 +61,21 @@ function createResponseCache({ ttlMs, maxUsers = 100, maxPerUser = 8, now = Date
   return { invalidate, invalidateOnWrite, middleware }
 }
 
-module.exports = { createResponseCache }
+/**
+ * Middleware que vacía las cachés de un usuario cuando una petición que MODIFICA algo (no GET ni HEAD) termina bien.
+ * Los GET de `/account` y `/link/status` se consultan cada pocos segundos: vaciar con ellos dejaría las cachés sin uso.
+ * @param {Array<{ invalidate: (userId?: string) => void }>} caches (se leen al terminar, pueden definirse más tarde)
+ */
+function createInvalidateOnFinish(caches) {
+  return function invalidateOnFinish(req, res, next) {
+    if (req.method === 'GET' || req.method === 'HEAD') return next()
+    res.once('finish', () => {
+      if (res.statusCode >= 400) return
+      const userId = req.mysicUser?._id?.toString()
+      for (const cache of caches()) cache?.invalidate(userId)
+    })
+    return next()
+  }
+}
+
+module.exports = { createInvalidateOnFinish, createResponseCache }

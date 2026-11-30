@@ -219,7 +219,7 @@
 
 .app-sidebar__playlist strong {
   font-size: 14px;
-  font-weight: 590;
+  font-weight: 500;
 }
 
 .app-sidebar__playlist small {
@@ -844,7 +844,7 @@
 .home-welcome-card__copy strong {
   color: #f1f2ef;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .home-welcome-card__copy span {
@@ -2528,17 +2528,20 @@
 
 .home-shelf-card__play .loading-bar {
   width: 2px;
+  height: 13px;
+  transform: scaleY(0.3077);
   animation-name: home-shelf-loading-wave;
 }
 
+/* 4 px en reposo y 13 px arriba, con `transform` (ver `.loading-bar`). */
 @keyframes home-shelf-loading-wave {
   0%,
   100% {
-    height: 4px;
+    transform: scaleY(0.3077);
   }
 
   50% {
-    height: 13px;
+    transform: scaleY(1);
   }
 }
 
@@ -2589,7 +2592,7 @@
 .home-shelf-card__title {
   color: #f4f4ef;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .home-shelf-card__title,

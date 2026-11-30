@@ -49,6 +49,26 @@ export function engineReleaseDelay({ hasSong, usesAudio, isPlaying, isBuffering 
   return RELEASE_PAUSED_MS
 }
 
+/** Cuánto puede estar una pista «cargando» sin sonar antes de volver a pedirla (fuente caducada o conexión cortada). */
+export const STALL_RELOAD_MS = 10_000
+/** Tras tanto tiempo en pausa, la fuente directa ya resuelta puede haber caducado: al reanudar se pide de nuevo. */
+export const STALE_AFTER_PAUSE_MS = 10 * 60_000
+
+/** ¿Es la misma canción que ya está cargada? Elegirla otra vez debe reiniciarla, no ignorarse ni quedarse «cargando». */
+export function isSameSong(currentId, nextId) {
+  return Boolean(currentId) && currentId === nextId
+}
+
+/** ¿Lleva la pausa tanto tiempo que conviene recargar la fuente al reanudar? `pausedAt` es la marca de tiempo (0 = nunca). */
+export function isStaleAfterPause(pausedAt, now = Date.now()) {
+  return Number(pausedAt) > 0 && now - pausedAt >= STALE_AFTER_PAUSE_MS
+}
+
+/** Qué hacer con una pista que lleva demasiado cargando: reintentar una vez; si vuelve a ocurrir, avisar en vez de girar para siempre. */
+export function stallAction(retries) {
+  return Number(retries) < 1 ? 'reload' : 'fail'
+}
+
 /** Posición desde la que reanudar al recrear el motor; una canción terminada vuelve a empezar. */
 export function resumePosition(position, duration) {
   const value = Number(position)

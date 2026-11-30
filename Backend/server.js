@@ -29,7 +29,7 @@ const { createCatalogRouter } = require('./src/catalog')
 const { createFavoritesRouter } = require('./src/favorites')
 const { createPlaylistsRouter } = require('./src/playlists')
 const { createLyricsRouter } = require('./src/lyrics/router')
-const { createResponseCache } = require('./src/response-cache')
+const { createInvalidateOnFinish, createResponseCache } = require('./src/response-cache')
 const { getConfig } = require('./src/config')
 const { checkDatabaseHealth, closeDatabase, connectDatabase } = require('./src/database')
 const { checkPrismaHealth, closePrisma, connectPrisma } = require('./src/prisma')
@@ -172,23 +172,36 @@ async function start() {
   // lo marca no-store. Esta caché por usuario vive fuera del código generado y se vacía al
   // vincular o desvincular la cuenta de YouTube.
   const youtubeHomeCache = createResponseCache({ ttlMs: 90 * 1000 })
-  app.use(['/api/youtube/link', '/api/youtube/account'], youtubeHomeCache.invalidateOnWrite)
+  const youtubeRadioCache = createResponseCache({ ttlMs: 7 * 60 * 1000 })
+  // Solo las peticiones que modifican (vincular, desvincular): los GET de /account y /link/status se repiten cada pocos
+  // segundos y vaciarían las cachés en cada uno. youtubeLibraryCache se define más abajo, de ahí la función.
+  const invalidateYoutubeCachesOnFinish = createInvalidateOnFinish(() => [youtubeHomeCache, youtubeRadioCache, youtubeLibraryCache])
+  app.use(['/api/youtube/link', '/api/youtube/account'], invalidateYoutubeCachesOnFinish)
   // El inicio con todas las continuaciones (la ruta generada solo sigue una; ver src/home-extended.mjs).
   const { createExtendedHomeHandler, createHomeMoreHandler } = await import('./src/home-extended.mjs')
   app.get('/api/youtube/home', youtubeHomeCache.middleware, ...createExtendedHomeHandler())
   // Páginas siguientes del Inicio (token por usuario); sin caché HTTP, cada token ya es de un solo uso lógico.
   app.get('/api/youtube/home/more', ...createHomeMoreHandler())
+  // Radios personalizadas: siete minutos por usuario y vídeo.
+  app.get('/api/youtube/radio/:id', youtubeRadioCache.middleware)
   // Biblioteca por páginas: vista general (primera página de cada categoría) y una categoría con cursor. /library sigue existiendo.
   const { createLibraryOverviewHandler, createLibrarySectionHandler } = await import('./src/library-pages.mjs')
   const youtubeLibraryCache = createResponseCache({ ttlMs: 60 * 1000 })
-  app.use(['/api/youtube/link', '/api/youtube/account'], youtubeLibraryCache.invalidateOnWrite)
-  app.get('/api/youtube/library/overview', youtubeLibraryCache.middleware, ...createLibraryOverviewHandler())
+  // link/account usan invalidateYoutubeCachesOnFinish para no vaciar la caché si fallan.
+  app.get('/api/youtube/library/overview', (req, res, next) => {
+    // fresh=1 (sincronización del cliente): se salta la caché y descarta la entrada vieja para que la siguiente petición normal no la sirva.
+    if (req.query.fresh === '1') { youtubeLibraryCache.invalidate(req.mysicUser?._id?.toString()); return next() }
+    return youtubeLibraryCache.middleware(req, res, next)
+  }, ...createLibraryOverviewHandler())
   app.get('/api/youtube/library/:kind', ...createLibrarySectionHandler())
   // Guardar canciones en las playlists propias de YouTube Music (ver src/playlist-edit.mjs). Van antes del router
   // generado (que tiene GET /playlist/:id) y vacían la biblioteca en caché del usuario al modificar.
   const { createPlaylistEditRoutes } = await import('./src/playlist-edit.mjs')
   const playlistEdit = createPlaylistEditRoutes()
   app.get('/api/youtube/playlist/targets/:videoId', ...playlistEdit.targets)
+  app.post('/api/youtube/playlist', youtubeLibraryCache.invalidateOnWrite, ...playlistEdit.create)
+  app.patch('/api/youtube/playlist/:id', youtubeLibraryCache.invalidateOnWrite, ...playlistEdit.update)
+  app.delete('/api/youtube/playlist/:id', youtubeLibraryCache.invalidateOnWrite, ...playlistEdit.destroy)
   app.post('/api/youtube/playlist/:id/videos', youtubeLibraryCache.invalidateOnWrite, ...playlistEdit.add)
   app.delete('/api/youtube/playlist/:id/videos/:videoId', youtubeLibraryCache.invalidateOnWrite, ...playlistEdit.remove)
 
@@ -200,6 +213,11 @@ async function start() {
     app.put(`/api/youtube/library/rating/${kind}/:id`, youtubeLibraryCache.invalidateOnWrite, ...on)
     app.delete(`/api/youtube/library/rating/${kind}/:id`, youtubeLibraryCache.invalidateOnWrite, ...off)
   }
+
+  // La copia generada solo reutiliza un tramo preparado por /info. Esta ruta local, montada
+  // antes, llena y sirve el mismo tramo cuando la reproducción empieza directamente.
+  const { createStreamHeadHandler } = await import('./src/stream-head-route.mjs')
+  app.get('/api/youtube/stream/:id', createStreamHeadHandler())
 
   app.use('/api/youtube', artistCacheHeaders, createYoutubeRouter())
 

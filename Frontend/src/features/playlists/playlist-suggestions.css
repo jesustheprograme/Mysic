@@ -1,0 +1,298 @@
+/* «Sugerencias» de una playlist: un botón más de la fila de acciones (Reproducir, Aleatorio, Fijar…) que abre un
+   desplegable negro y compacto justo debajo. Minimalista: sin insignia, sin subtítulo, un solo icono de actualizar.
+   Movimiento («Corporate»): una curva de salida suave; el desplegable entra en 220 ms y sale en 140 ms. */
+.playlist-suggestions {
+  --sg-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sg-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --sg-quick: 140ms;
+  --sg-standard: 220ms;
+  --sg-slow: 260ms;
+  --sg-leave: 300ms;
+  --sg-accent: var(--btn-accent, var(--m-accent, #c026d3));
+  position: relative;
+  flex: none;
+  color: #f1f3f0;
+  text-align: left;
+}
+
+/* Abierto, el desplegable cae sobre la tabla de canciones: la tabla baja una capa solo mientras dura. No se sube la
+   cabecera: su caja cubre la flecha de volver y el buscador de la playlist, y los tapaba. */
+.collection-detail:has(.playlist-suggestions[data-open='true']) .collection-detail__tracks { z-index: 0; }
+/* La cabecera recorta lo que sobresale (overflow: hidden): mientras está abierto no debe recortar el desplegable. */
+.collection-detail__summary:has(.playlist-suggestions[data-open='true']) { overflow: visible; }
+/* …pero su fondo difuminado (60 px mayor por lado) sí: sin esto se desbordaba sobre las primeras filas. */
+.collection-detail__summary:has(.playlist-suggestions[data-open='true'])::before { clip-path: inset(60px); }
+
+/* Misma altura (44 px), borde y tipografía que los demás botones de la fila (Aleatorio, Más opciones). */
+.playlist-suggestions__trigger {
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 0 15px;
+  border: 1px solid oklch(1 0 0 / 0.22);
+  border-radius: 999px;
+  color: #f1f3f0;
+  background: rgb(0 0 0 / 0.25);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--sg-quick) var(--sg-ease), background-color var(--sg-quick) var(--sg-ease), transform var(--sg-quick) var(--sg-ease);
+}
+
+.playlist-suggestions__trigger:hover,
+.playlist-suggestions[data-open='true'] .playlist-suggestions__trigger { border-color: oklch(1 0 0 / 0.4); background: rgb(0 0 0 / 0.4); }
+.playlist-suggestions__trigger:active { transform: scale(0.97); }
+
+.playlist-suggestions__chevron { color: oklch(1 0 0 / 0.55); transition: transform var(--sg-standard) var(--sg-ease); }
+.playlist-suggestions[data-open='true'] .playlist-suggestions__chevron { transform: rotate(180deg); }
+
+/* Desplegable: negro, anclado bajo el botón. Solo opacity/transform (no mueve la página). */
+.playlist-suggestions__body {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  left: 0;
+  width: min(340px, calc(100vw - 48px));
+  max-height: min(372px, 60vh);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  border: 1px solid oklch(1 0 0 / 0.22);
+  border-radius: 12px;
+  background: #050505;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.6);
+  overflow: hidden;
+  transform-origin: top left;
+  transition: opacity var(--sg-standard) var(--sg-ease), transform var(--sg-standard) var(--sg-ease), visibility 0s;
+}
+
+.playlist-suggestions[data-open='false'] .playlist-suggestions__body {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px) scale(0.98);
+  pointer-events: none;
+  transition: opacity var(--sg-quick) var(--sg-ease-in), transform var(--sg-quick) var(--sg-ease-in), visibility 0s linear var(--sg-quick);
+}
+
+.playlist-suggestions__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 6px 12px;
+  color: oklch(1 0 0 / 0.5);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.playlist-suggestions__refresh {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: oklch(1 0 0 / 0.65);
+  cursor: pointer;
+  transition: background-color var(--sg-quick) var(--sg-ease), color var(--sg-quick) var(--sg-ease);
+}
+
+.playlist-suggestions__refresh:hover:not(:disabled) { color: #fff; background: oklch(1 0 0 / 0.1); }
+.playlist-suggestions__refresh:disabled { opacity: 0.5; cursor: default; }
+
+.playlist-suggestions__clip {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 0 6px 6px;
+  scrollbar-width: thin;
+}
+
+.playlist-suggestions__list { margin: 0; padding: 4px 0 0; list-style: none; transition: opacity var(--sg-standard) var(--sg-ease); }
+.playlist-suggestions__list--stale { opacity: 0.45; }
+
+/* Fila: el <li> anima su altura (0fr↔1fr) para que las demás suban suavemente al salir una.
+   `grid-template-columns: minmax(0, 1fr)` es imprescindible: sin él la columna medía lo que mide el contenido y el botón se cortaba. */
+.playlist-suggestions__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--sg-leave) var(--sg-ease-in), opacity var(--sg-leave) var(--sg-ease-in);
+}
+
+.playlist-suggestions__row-inner {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  transition: background-color var(--sg-quick) var(--sg-ease);
+}
+
+.playlist-suggestions__row-inner:hover { background: oklch(1 0 0 / 0.06); }
+
+.playlist-suggestions__row--leaving { grid-template-rows: 0fr; opacity: 0; }
+
+/* Entrada escalonada: solo con el bloque abierto (al reabrir se repite, y no se mueve nada oculto). */
+.playlist-suggestions[data-open='true'] .playlist-suggestions__row:not(.playlist-suggestions__row--leaving) .playlist-suggestions__row-inner {
+  animation: sg-row-in var(--sg-slow) var(--sg-ease) calc(var(--i, 0) * 34ms + 60ms) backwards;
+}
+
+@keyframes sg-row-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+.playlist-suggestions__play {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 2px 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.playlist-suggestions__play img,
+.playlist-suggestions__art-empty {
+  width: 44px;
+  height: 44px;
+  display: block;
+  border-radius: 7px;
+  object-fit: cover;
+  background: oklch(1 0 0 / 0.08);
+  transition: transform var(--sg-standard) var(--sg-ease);
+}
+
+.playlist-suggestions__play:hover img { transform: scale(1.05); }
+.playlist-suggestions__play:active img { transform: scale(0.97); }
+
+.playlist-suggestions__copy { min-width: 0; display: grid; gap: 2px; }
+
+.playlist-suggestions__copy strong,
+.playlist-suggestions__copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playlist-suggestions__copy strong { font-size: 15px; font-weight: 600; }
+.playlist-suggestions__copy small { color: oklch(1 0 0 / 0.55); font-size: 13px; }
+.playlist-suggestions__duration { color: oklch(1 0 0 / 0.55); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+.playlist-suggestions__add {
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 14px;
+  border: 1px solid oklch(1 0 0 / 0.18);
+  border-radius: 999px;
+  color: #f1f3f0;
+  background: transparent;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color var(--sg-quick) var(--sg-ease), border-color var(--sg-quick) var(--sg-ease), color var(--sg-quick) var(--sg-ease), transform var(--sg-quick) var(--sg-ease);
+}
+
+.playlist-suggestions__add:hover:not(:disabled),
+.playlist-suggestions__add:focus-visible {
+  border-color: color-mix(in srgb, var(--sg-accent) 70%, transparent);
+  background: color-mix(in srgb, var(--sg-accent) 16%, transparent);
+}
+
+.playlist-suggestions__add:active:not(:disabled) { transform: scale(0.95); }
+.playlist-suggestions__add:disabled { cursor: default; }
+
+/* «Añadida»: relleno de acento y la marca aparece con un pequeño rebote (éxito: 300-400 ms). */
+.playlist-suggestions__add--done { border-color: transparent; color: #fff; background: var(--sg-accent); }
+.playlist-suggestions__add--done svg { animation: sg-check-pop 340ms cubic-bezier(0.175, 0.885, 0.32, 1.275) backwards; }
+
+@keyframes sg-check-pop {
+  from { opacity: 0; transform: scale(0.4) rotate(-20deg); }
+}
+
+/* Error al añadir: sacudida corta (300 ms, 3 oscilaciones, sin rebote) y tinte rojo; sigue pulsable para reintentar. */
+.playlist-suggestions__add--failed {
+  border-color: oklch(0.68 0.2 25);
+  color: oklch(0.82 0.12 25);
+  background: oklch(0.68 0.2 25 / 0.14);
+  animation: sg-shake 320ms ease-in-out;
+}
+
+@keyframes sg-shake {
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}
+
+/* Foco de teclado visible en todo lo pulsable (antes solo lo tenían algunos botones). */
+.playlist-suggestions button:focus-visible {
+  outline: 2px solid var(--sg-accent);
+  outline-offset: 2px;
+}
+
+.playlist-suggestions .is-spinning { animation: sg-spin 900ms linear infinite; }
+
+@keyframes sg-spin { to { transform: rotate(360deg); } }
+
+/* Carga: filas fantasma con un brillo que cruza (ambiente). */
+.playlist-suggestions__skeleton {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 6px;
+  animation: sg-row-in var(--sg-slow) var(--sg-ease) calc(var(--i, 0) * 34ms) backwards;
+}
+
+.playlist-suggestions__skeleton i,
+.playlist-suggestions__skeleton b {
+  display: block;
+  border-radius: 7px;
+  background: linear-gradient(100deg, oklch(1 0 0 / 0.06) 30%, oklch(1 0 0 / 0.13) 50%, oklch(1 0 0 / 0.06) 70%) 0 0 / 220% 100%;
+  animation: sg-shimmer 1.4s ease-in-out infinite;
+}
+
+.playlist-suggestions__skeleton i { width: 44px; height: 44px; }
+.playlist-suggestions__skeleton span { display: grid; gap: 8px; }
+.playlist-suggestions__skeleton b { height: 11px; width: 70%; }
+.playlist-suggestions__skeleton b + b { width: 42%; height: 9px; }
+
+@keyframes sg-shimmer { from { background-position: 120% 0; } to { background-position: -100% 0; } }
+
+.playlist-suggestions__status { margin: 0; padding: 16px 10px 20px; color: oklch(1 0 0 / 0.6); font-size: 13.5px; text-align: center; animation: sg-row-in var(--sg-standard) var(--sg-ease) backwards; }
+
+/* Tamaños compactos del desplegable (van al final para ganar a las reglas generales de arriba). */
+.playlist-suggestions__row-inner { gap: 8px; padding: 3px 4px; border-radius: 8px; }
+.playlist-suggestions__play { grid-template-columns: 36px minmax(0, 1fr); gap: 10px; }
+.playlist-suggestions__play img,
+.playlist-suggestions__art-empty { width: 36px; height: 36px; border-radius: 5px; }
+.playlist-suggestions__copy { gap: 1px; }
+.playlist-suggestions__copy strong { font-size: 13px; }
+.playlist-suggestions__copy small { font-size: 11.5px; }
+.playlist-suggestions__duration { display: none; }
+.playlist-suggestions__add { width: 28px; height: 28px; padding: 0; border-color: oklch(1 0 0 / 0.16); }
+.playlist-suggestions__add span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.playlist-suggestions__skeleton { grid-template-columns: 36px minmax(0, 1fr); gap: 10px; padding: 4px; }
+.playlist-suggestions__skeleton i { width: 36px; height: 36px; }
+.playlist-suggestions__status { padding: 14px 10px 16px; font-size: 12.5px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .playlist-suggestions,
+  .playlist-suggestions *,
+  .playlist-suggestions *::before {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}

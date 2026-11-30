@@ -88,7 +88,7 @@
   white-space: nowrap;
 }
 
-.sl-song__text strong { font-size: 14px; font-weight: 600; color: #f1f3f0; }
+.sl-song__text strong { font-size: 14px; font-weight: 500; color: #f1f3f0; }
 .sl-song__text small { color: var(--m-text-dim, #98a19d); font-size: 12px; }
 
 /* Canciones: se llenan por columnas */
@@ -167,7 +167,7 @@
   .sl-song:focus-within .sl-song__actions .heart-container { opacity: 1; }
 }
 
-.sl-song__actions { display: flex; align-items: center; gap: 2px; padding-right: 6px; }
+.sl-song__actions { display: flex; align-items: center; gap: 2px; padding-right: 16px; }
 
 .sl-song__more {
   width: 30px;

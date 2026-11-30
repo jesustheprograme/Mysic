@@ -620,7 +620,7 @@
 
 .playlist-page--reference .playlist-song-row__artwork-overlay .loading-bar {
   width: 3px;
-  height: 6px;
+  height: 20px;
 }
 
 @media (max-width: 620px) {
@@ -999,8 +999,8 @@
 
 .collection-detail__creator,
 .collection-detail__identity {
-  /* La letra de toda la app es Geist. Geist no trae kanji ni kana: solo esos caracteres caen a Noto Sans JP. */
-  font-family: 'Geist Variable', 'Noto Sans JP Variable', 'Yu Gothic UI', Meiryo, 'Microsoft YaHei UI', ui-sans-serif, system-ui, sans-serif;
+  /* La letra de toda la app es Urbanist. Urbanist no trae kanji ni kana: solo esos caracteres caen a Noto Sans JP. */
+  font-family: 'Urbanist Variable', 'Noto Sans JP Variable', 'Yu Gothic UI', Meiryo, 'Microsoft YaHei UI', ui-sans-serif, system-ui, sans-serif;
 }
 
 .collection-detail__identity h1 {
@@ -1176,6 +1176,11 @@
   outline: 1px solid transparent;
   /* Sin will-change: una capa de GPU permanente por fila multiplicaba la memoria en listas largas. */
   scale: 1;
+}
+
+/* Solo las filas que se reordenan animan (el arrastre y su destino). Las demás no llevan transición: ver la nota
+   de track-table.css sobre el coste de animar filas al desplazar con el puntero quieto. */
+.collection-detail__track--reorderable {
   transition:
     color 180ms ease,
     background-color 220ms ease,
@@ -1309,17 +1314,18 @@
   height: 100%;
   display: block;
   object-fit: cover;
-  transition: filter 160ms ease, transform 180ms ease;
 }
 
+/* El icono de reproducir sobre la portada: oculto con `visibility` (no `opacity`) y sin transición. Con `opacity: 0`
+   cada fila de la lista llevaba un nodo de efecto permanente y cada fila que pasaba bajo el puntero al desplazar
+   lanzaba un fundido; con 6294 canciones eso saturaba el hilo principal (ver track-table.css). */
 .collection-detail__track-playback-status {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   color: #fff;
-  opacity: 0;
-  transition: opacity 160ms ease;
+  visibility: hidden;
 }
 
 .collection-detail__track-artwork .collection-detail__track-playback-status {
@@ -1331,15 +1337,11 @@
 .collection-detail__track:hover .collection-detail__track-playback-status,
 .collection-detail__track:focus-within .collection-detail__track-playback-status,
 .collection-detail__track-playback--selected .collection-detail__track-playback-status {
-  opacity: 1;
+  visibility: visible;
 }
 
-.collection-detail__track-artwork:hover img,
-.collection-detail__track-artwork:focus-visible img,
-.collection-detail__track-playback--selected.collection-detail__track-artwork img {
-  filter: brightness(0.68);
-  transform: scale(1.025);
-}
+/* Sin `filter`/`transform` en la portada al apuntar: el velo del icono ya la oscurece, y un filtro por fila obliga
+   a repintar la imagen cada vez que la fila toma o pierde el puntero. */
 
 .collection-detail__track-playback-status .loading-wave {
   width: 24px;
@@ -1362,16 +1364,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.collection-detail__track-number {
-  transition: opacity 140ms ease;
-}
-
 .collection-detail__track-index:hover .collection-detail__track-number,
 .collection-detail__track-index:focus-visible .collection-detail__track-number,
 .collection-detail__track:hover .collection-detail__track-number,
 .collection-detail__track:focus-within .collection-detail__track-number,
 .collection-detail__track-playback--selected .collection-detail__track-number {
-  opacity: 0;
+  visibility: hidden;
 }
 
 .collection-detail__track-main {
@@ -1391,7 +1389,7 @@
 .collection-detail__track-main strong {
   color: #f3f4f0;
   font-size: 14px;
-  font-weight: 680;
+  font-weight: 500;
 }
 
 .collection-detail__track-title,
@@ -1463,14 +1461,15 @@
   align-items: center;
   justify-content: flex-end;
   gap: 2px;
-  opacity: 0;
-  transition: opacity 150ms ease;
+  visibility: hidden;
 }
 
+/* `--keep-actions`: la fila marcada como favorita o que suena (antes `:has([aria-pressed='true'])`, que el navegador
+   reevalúa con cada fila que se monta o desmonta al desplazar una lista larga). */
 .collection-detail__track:hover .collection-detail__track-actions,
 .collection-detail__track:focus-within .collection-detail__track-actions,
-.collection-detail__track:has([aria-pressed='true']) .collection-detail__track-actions {
-  opacity: 1;
+.collection-detail__track--keep-actions .collection-detail__track-actions {
+  visibility: visible;
 }
 
 .collection-detail__track-action {

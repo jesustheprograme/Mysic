@@ -1,5 +1,7 @@
 import { Check, Copy, ExternalLink, LayoutGrid, Library, Link2, Link2Off, LoaderCircle, UserRound, WifiOff } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import PlaylistSuggestions from '../playlists/PlaylistSuggestions.jsx'
+import useProgressiveCount from './useProgressiveCount.js'
 import ArtistSongsView from '../collections/ArtistSongsView.jsx'
 import ArtistView from '../collections/ArtistView.jsx'
 import CollectionDetailView from '../collections/CollectionDetailView.jsx'
@@ -11,12 +13,14 @@ import QuickAccess from './QuickAccess.jsx'
 import { filterShelves, useBlockList } from './blockList.js'
 import { ctxMenu } from './contextMenuStore.js'
 import { shortcutKey, usePinnedShortcuts } from './quickAccessStore.js'
-import { LIKED_INDEX_ID, notePlaylistContents, useAddedAt } from './playlistIndex.js'
+import { api } from './lib/api.js'
+import { LIKED_INDEX_ID, notePlaylistContents, personalPlaylists, pickOwner, useAddedAt } from './playlistIndex.js'
 import { noteCollectionPlay, readRecentListens, withListenAgain } from './recentListens.js'
-import { carryMissing, mergeShelves } from './homeMore.js'
+import { autoloadDelay, carryMissing, mergeShelves } from './homeMore.js'
 import useHomeMood from './useHomeMood.js'
 import { landingCache, NO_SHELVES } from './landingCache.js'
 import useHomeMore from './useHomeMore.js'
+import useWarmLazyImages from './useWarmLazyImages.js'
 import './landing-states.css'
 import { CardMenu } from './ItemMenus.jsx'
 import { applyHomeLayout, CARD_SIZES, chooseShelfLayout, DEFAULT_LAYOUT, layoutKeepingSeen } from './homeLayout.js'
@@ -287,6 +291,8 @@ const railArtworkPx = (cardSize) => (CARD_SIZES[cardSize] ?? CARD_SIZES[DEFAULT_
 
 function BrowseShelves({ artworkSize = railArtworkPx(DEFAULT_LAYOUT.cardSize), controller, shelves }) {
   const { openAlbum, openArtist, openPlaylist, player, playSongRadio, playSongs, startPlaylist } = controller
+  // Todos los bloques se piden a la vez, pero se pintan de 3 en 3 (ver useProgressiveCount).
+  const shownCount = useProgressiveCount(shelves.length, { initial: 3, step: 3, resetKey: shelves[0] ? `${shelves[0].title}-${shelves[0].items?.[0]?.id}` : '' })
   if (!shelves.length) return <div className="collection-empty">No hay recomendaciones disponibles por ahora.</div>
 
   // Misma lógica de selección para cualquier formato: una canción suena, lo demás se abre.
@@ -298,7 +304,7 @@ function BrowseShelves({ artworkSize = railArtworkPx(DEFAULT_LAYOUT.cardSize), c
     if (item?.kind === 'playlist') openPlaylist(id)
   }
 
-  return shelves.map((shelf) => {
+  return shelves.slice(0, shownCount).map((shelf) => {
     const key = `${shelf.title}-${shelf.items[0]?.id}`
     const title = translateShelfTitle(shelf.title)
     const kind = chooseShelfLayout(shelf)
@@ -460,9 +466,19 @@ function LandingView({ controller }) {
   useEffect(() => {
     if (editing && isHome && canLoadMore) loadMoreShelves()
   }, [editing, isHome, canLoadMore, loadMoreShelves, more.pages])
+  // Sin esperar al desplazamiento: las páginas restantes del Inicio se piden solas, una a una y con pausa (ver
+  // homeMore.js). Un fallo detiene la carga automática (canLoadMore pasa a false) y deja el botón de reintentar.
+  useEffect(() => {
+    if (!isHome || !canLoadMore) return undefined
+    const timer = setTimeout(loadMoreShelves, autoloadDelay(more.pages))
+    return () => clearTimeout(timer)
+  }, [isHome, canLoadMore, loadMoreShelves, more.pages])
+  // Y las carátulas de los bloques de abajo (lazy) se piden por tandas, sin esperar a que se acerquen a la pantalla.
+  const landingRef = useRef(null)
+  useWarmLazyImages(landingRef)
 
   return (
-    <div className="home-page yt-landing" aria-busy={landing.refreshing || undefined} style={{ '--shelf-card': CARD_SIZES[layout.cardSize].css, '--shelf-card-min': `${CARD_SIZES[layout.cardSize].min}px` }}>
+    <div className="home-page yt-landing" ref={landingRef} aria-busy={landing.refreshing || undefined} style={{ '--shelf-card': CARD_SIZES[layout.cardSize].css, '--shelf-card-min': `${CARD_SIZES[layout.cardSize].min}px` }}>
       <CatalogNavigation controller={controller} onEditHome={isHome ? () => setEditing((open) => !open) : undefined} editingHome={editing}>
         {isHome && data?.filters?.length > 0 && <MoodChips filters={data.filters} onSelect={setMood} selected={mood} />}
       </CatalogNavigation>
@@ -528,11 +544,19 @@ function ArtistDetail({ controller }) {
   return <ArtistView artist={{ artistId: browse.view.data.id, artwork: covers[0] ?? enlargeArtistImage(browse.view.data.thumbnail), images: covers.length ? covers : artistPhotos, kind: isChannel ? 'channel' : 'artist', subtitle: localizeAudience(browse.view.data.subtitle), title: browse.view.data.name }} likedArtistIds={likedArtistIds} likedSongIds={likedSongIds} onAlbumSelect={openAlbum} onBack={controller.goBack} onPlaybackToggle={player.togglePlay} onReleasePlay={(release) => openAlbum(release.id)} onSongSelect={(songId) => playSongs(sourceSongs, songId)} onToggleArtistFavorite={toggleArtistFavorite} onToggleFavorite={toggleSongFavorite} onPlaylistSelect={openPlaylist} onVideoSelect={(videoId) => playSongs(sourceVideos, videoId)} onViewAllSongs={() => openArtistSongs(browse.view.data.id)} playlistShelves={playlistShelves} releases={releases} videos={sourceVideos} renderSongActions={renderSongActions} selectedSongId={player.currentSong?.id} selectedSongPlaying={player.isPlaying} songs={sourceSongs.map((song, index) => adaptSong(song, index, artistDefaults))} />
 }
 
+// «Ver todo» de un artista o canal: las canciones (o los vídeos del canal) y, de la página del artista, los álbumes, EP,
+// sencillos, vídeos y listas que alimentan las pastillas (ver ArtistSongsView y artistTabs.js).
 function ArtistSongsDetail({ controller }) {
-  const { browse, openAlbum, player, playSongs } = controller
-  const sourceSongs = browse.view.data.songs
-  const artistDefaults = { artist: browse.view.data.name, artistId: browse.view.data.id }
-  return <ArtistSongsView artistName={browse.view.data.name} onAlbumSelect={openAlbum} onBack={controller.goBack} onPlaybackToggle={player.togglePlay} onSongSelect={(songId) => playSongs(sourceSongs, songId)} selectedSongId={player.currentSong?.id} selectedSongPlaying={player.isPlaying} songs={sourceSongs.map((song, index) => adaptSong(song, index, artistDefaults))} />
+  const { browse, openAlbum, openPlaylist, player, playSongs } = controller
+  const data = browse.view.data
+  const page = data.page
+  const name = data.name ?? page?.name
+  const sourceSongs = data.songs
+  const pageVideos = page?.videos ?? EMPTY_SONGS
+  const songs = useMemo(() => sourceSongs.map((song, index) => adaptSong(song, index, { artist: name, artistId: data.id })), [sourceSongs, name, data.id])
+  const videos = useMemo(() => pageVideos.map((video, index) => adaptSong(video, index, { artist: name, artistId: data.id })), [pageVideos, name, data.id])
+  const releases = useMemo(() => (page?.shelves ? adaptReleases(page.shelves) : []), [page])
+  return <ArtistSongsView artistName={name} isChannel={page?.kind === 'channel'} onAlbumSelect={openAlbum} onBack={controller.goBack} onPlaybackToggle={player.togglePlay} onPlaylistSelect={openPlaylist} onSongSelect={(songId) => playSongs(sourceSongs, songId)} onVideoSelect={(videoId) => playSongs(pageVideos, videoId)} playlistShelves={page?.playlists ?? NO_SHELVES} releases={releases} selectedSongId={player.currentSong?.id} selectedSongPlaying={player.isPlaying} songs={songs} videos={videos} />
 }
 
 function AlbumDetail({ controller }) {
@@ -566,23 +590,57 @@ function LikedSongsDetail({ controller }) {
 }
 
 function PlaylistDetail({ controller }) {
-  const { browse, downloads, likedSongIds, openAlbum, openArtist, player, playSongs, renderSongActions, toggleSongFavorite } = controller
+  const { browse, downloads, libraryData, likedSongIds, openAlbum, openArtist, player, playSongs, renderSongActions, toggleSongFavorite } = controller
   const data = browse.view.data
-  const sourceSongs = data.songs
+  // Lo añadido desde «Sugerencias» se suma aquí para verse al instante (la página es una copia de la playlist al abrirla).
+  const [addedSongs, setAddedSongs] = useState([])
+  const sourceSongs = useMemo(() => (addedSongs.length ? [...data.songs, ...addedSongs] : data.songs), [data.songs, addedSongs])
+  // «Sugerencias» solo en las playlists de tu autoría (las únicas donde YouTube Music deja añadir canciones).
+  const isOwn = useMemo(() => {
+    const playlists = libraryData?.playlists
+    const bare = (id) => String(id ?? '').replace(/^VL/, '')
+    return personalPlaylists(playlists, pickOwner(playlists)).some((playlist) => bare(playlist.id) === bare(data.id))
+  }, [libraryData, data.id])
+  const suggestions = isOwn && (
+    <PlaylistSuggestions
+      key={data.id}
+      onAdd={async (song) => {
+        await api.setInPlaylist(String(data.id).replace(/^VL/, ''), String(song.id), true)
+        setAddedSongs((current) => [...current, song])
+        return true
+      }}
+      onPlay={(song, items) => playSongs(items, song.id)}
+      songs={sourceSongs}
+    />
+  )
   const noteListen = () => noteCollectionPlay('playlist', { id: data.id, subtitle: 'Playlist', thumbnail: data.thumbnail, title: data.title }, sourceSongs)
   // Fecha de adición (solo en tus playlists indexadas); al abrir una, su contenido actual pone al día el índice.
   const addedAt = useAddedAt(data.id)
   useEffect(() => { notePlaylistContents(data, sourceSongs) }, [data, sourceSongs])
-  return <CollectionDetailView addedAt={addedAt ?? undefined} table collection={{ artist: 'YouTube Music', artwork: data.thumbnail, description: data.description, id: data.id, kind: 'Playlist', title: data.title }} likedSongIds={likedSongIds} onAlbumSelect={openAlbum} onArtistSelect={openArtist} onBack={controller.goBack} onDownloadCollection={() => downloads.downloadMany(sourceSongs)} onPlaybackToggle={player.togglePlay} onShuffle={() => { noteListen(); controller.playShuffled(sourceSongs) }} onSongIntent={player.warmSong} onSongSelect={(songId) => { noteListen(); playSongs(sourceSongs, songId) }} onToggleFavorite={toggleSongFavorite} renderTrackActions={renderSongActions} selectedSongId={player.currentSong?.id} selectedSongPlaying={player.isPlaying} selectedSongSource="youtube" songs={sourceSongs.map(adaptSong)} />
+  return <CollectionDetailView extras={suggestions || undefined} addedAt={addedAt ?? undefined} table collection={{ artist: 'YouTube Music', artwork: data.thumbnail, description: data.description, id: data.id, kind: 'Playlist', title: data.title }} likedSongIds={likedSongIds} onAlbumSelect={openAlbum} onArtistSelect={openArtist} onBack={controller.goBack} onDownloadCollection={() => downloads.downloadMany(sourceSongs)} onPlaybackToggle={player.togglePlay} onShuffle={() => { noteListen(); controller.playShuffled(sourceSongs) }} onSongIntent={player.warmSong} onSongSelect={(songId) => { noteListen(); playSongs(sourceSongs, songId) }} onToggleFavorite={toggleSongFavorite} renderTrackActions={renderSongActions} selectedSongId={player.currentSong?.id} selectedSongPlaying={player.isPlaying} selectedSongSource="youtube" songs={sourceSongs.map(adaptSong)} />
 }
 
 // Playlist de Mysic (creada aquí o importada de Spotify): misma página que las de YouTube Music, sin indexarla en la biblioteca.
 function MysicPlaylistDetail({ controller }) {
-  const { browse, downloads, likedSongIds, openAlbum, openArtist, player, playSongs, renderSongActions, toggleSongFavorite } = controller
+  const { browse, downloads, likedSongIds, onSetTrackInPlaylist, openAlbum, openArtist, player, playSongs, renderSongActions, toggleSongFavorite } = controller
   const data = browse.view.data
-  const sourceSongs = data.songs
+  // La página es una copia de la playlist al abrirla: lo que se añade desde «Sugerencias» se suma aquí para verse al instante.
+  const [addedSongs, setAddedSongs] = useState([])
+  const sourceSongs = useMemo(() => (addedSongs.length ? [...data.songs, ...addedSongs] : data.songs), [data.songs, addedSongs])
   const songs = useMemo(() => sourceSongs.map(adaptSong), [sourceSongs])
-  return <CollectionDetailView table collection={{ artist: 'Mysic', artwork: data.thumbnail, description: data.description, id: data.id, kind: 'Playlist', title: data.title }} likedSongIds={likedSongIds} onAlbumSelect={openAlbum} onArtistSelect={openArtist} onBack={controller.goBack} onDownloadCollection={() => downloads.downloadMany(sourceSongs)} onPlaybackToggle={player.togglePlay} onShuffle={() => controller.playShuffled(sourceSongs)} onSongIntent={player.warmSong} onSongSelect={(songId) => playSongs(sourceSongs, songId)} onToggleFavorite={toggleSongFavorite} renderTrackActions={renderSongActions} selectedSongId={player.currentSong?.id} selectedSongPlaying={player.isPlaying} selectedSongSource="youtube" songs={songs} />
+  const suggestions = onSetTrackInPlaylist && (
+    <PlaylistSuggestions
+      key={data.id}
+      onAdd={async (song) => {
+        const ok = await onSetTrackInPlaylist(data.id, { ...song, source: 'youtube' }, true)
+        if (ok) setAddedSongs((current) => [...current, song])
+        return ok
+      }}
+      onPlay={(song, items) => playSongs(items, song.id)}
+      songs={sourceSongs}
+    />
+  )
+  return <CollectionDetailView extras={suggestions} table collection={{ artist: 'Mysic', artwork: data.thumbnail, description: data.description, id: data.id, kind: 'Playlist', title: data.title }} likedSongIds={likedSongIds} onAlbumSelect={openAlbum} onArtistSelect={openArtist} onBack={controller.goBack} onDownloadCollection={() => downloads.downloadMany(sourceSongs)} onPlaybackToggle={player.togglePlay} onShuffle={() => controller.playShuffled(sourceSongs)} onSongIntent={player.warmSong} onSongSelect={(songId) => playSongs(sourceSongs, songId)} onToggleFavorite={toggleSongFavorite} renderTrackActions={renderSongActions} selectedSongId={player.currentSong?.id} selectedSongPlaying={player.isPlaying} selectedSongSource="youtube" songs={songs} />
 }
 
 // Sin cuenta vinculada la portada no muestra nada más que este botón centrado. La vinculación en

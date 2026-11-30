@@ -4,6 +4,7 @@ import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrate
 import { Clock3, ListPlus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { attachOverlayScrollbar } from '../../../lib/overlayScrollbar.js'
+import useStableCallback from '../hooks/useStableCallback.js'
 import useWindowedRows,{ findScrollParent } from '../hooks/useWindowedRows.js'
 import { shouldWindow } from '../hooks/windowMath.js'
 import FilaCancionOrdenable from './FilaCancionOrdenable.jsx'
@@ -12,8 +13,8 @@ import './track-table.css'
 const dragModifiers = [restrictToFirstScrollableAncestor, restrictToVerticalAxis]
 
 export default function CollectionTrackList({
-  addedAt, table = false, activeTrackRef, albumTrackNumbers, emptyState, likedSongIds, metricsRef, onAddToPlaylist, onAlbumSelect, onArtistSelect,
-  onMoveSong, onPlaybackToggle, onSongIntent, onSongSelect, onToggleFavorite, renderTrackActions, selectedSongAlbumId,
+  addedAt, table = false, activeTrackRef, albumTrackNumbers, emptyState, likedSongIds, metricsRef, onAddToPlaylist: addToPlaylistProp, onAlbumSelect: albumSelectProp, onArtistSelect: artistSelectProp,
+  onMoveSong, onPlaybackToggle: playbackToggleProp, onSongIntent: songIntentProp, onSongSelect: songSelectProp, onToggleFavorite: toggleFavoriteProp, renderTrackActions, selectedSongAlbumId,
   selectedSongId, selectedSongPlaying, selectedSongSource, showsDiscHeadings, showsTrackArtwork, songs, trackGroups, tracksRef,
 }) {
   const sensors = useSensors(
@@ -21,6 +22,16 @@ export default function CollectionTrackList({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
   const listRef = useRef(null)
+  // Los padres pasan flechas en línea: sin esto, cualquier render suyo repintaría las miles de filas memoizadas.
+  const onAddToPlaylist = useStableCallback(addToPlaylistProp)
+  const onAlbumSelect = useStableCallback(albumSelectProp)
+  const onArtistSelect = useStableCallback(artistSelectProp)
+  const onPlaybackToggle = useStableCallback(playbackToggleProp)
+  const onSongIntent = useStableCallback(songIntentProp)
+  const onSongSelect = useStableCallback(songSelectProp)
+  const onToggleFavorite = useStableCallback(toggleFavoriteProp)
+  // renderTrackActions no se estabiliza: devuelve JSX que lee estado del padre; con una versión fija, una fila memoizada
+  // conservaría el elemento de su primer render (con manejadores viejos). Si el padre lo recrea, las filas se repintan: es correcto.
   const [dragging, setDragging] = useState(false)
 
   // Barra de scroll visible (superpuesta) en el bloque de canciones de playlists y álbumes.
@@ -41,7 +52,9 @@ export default function CollectionTrackList({
       && (!selectedSongSource || selectedSongSource === songSource)
       && (!selectedSongAlbumId || selectedSongAlbumId === song.albumId)
   }
-  const activeIndex = rows.isWindowed ? songs.findIndex(isSelected) : -1
+  const activeIndex = useMemo(() => (rows.isWindowed ? songs.findIndex(isSelected) : -1), [rows.isWindowed, songs, selectedSongId, selectedSongSource, selectedSongAlbumId])
+  const itemIds = useMemo(() => songs.map((song) => song.trackKey ?? song.id), [songs])
+  const reorderable = Boolean(onMoveSong)
 
   // La flecha "ir a la canción activa" no puede apoyarse en el nodo de la fila si esta no está montada:
   // en modo ventana calcula su posición con el índice y la altura de fila medida.
@@ -58,27 +71,44 @@ export default function CollectionTrackList({
     const selected = isSelected(song)
     return (
       <FilaCancionOrdenable
+        addedAt={table ? addedAt?.(song.id) ?? null : null}
+        contextSongs={songs}
         displayTrackNumber={showsDiscHeadings ? albumTrackNumbers.get(song.id) : null}
         index={index}
+        isLiked={Boolean(likedSongIds?.has(song.id))}
+        isPlaying={Boolean(selected && selectedSongPlaying)}
+        isSelected={selected}
         key={trackKey}
         onAddToPlaylist={onAddToPlaylist}
         onAlbumSelect={onAlbumSelect}
         onArtistSelect={onArtistSelect}
         onPlaybackToggle={onPlaybackToggle}
         onSongIntent={onSongIntent}
-        onSongSelect={(songId) => onSongSelect(songId, { contextSong: song, contextSongs: songs })}
+        onSongSelect={onSongSelect}
         onToggleFavorite={onToggleFavorite}
         nodeRef={selected ? activeTrackRef : null}
-        reorderable={Boolean(onMoveSong)}
+        reorderable={reorderable}
         renderTrackActions={renderTrackActions}
         song={song}
-        status={{ addedAt: table ? addedAt?.(song.id) ?? null : null, isLiked: likedSongIds?.has(song.id), isPlaying: selected && selectedSongPlaying, isSelected: selected }}
         variant={table ? 'table' : showsTrackArtwork ? 'playlist' : 'album'}
       />
     )
   }
 
-  const content = trackGroups.flatMap((group) => group.tracks).length > 0 ? (
+  const list = (
+    <ol
+      className="collection-detail__track-list"
+      ref={listRef}
+      style={rows.isWindowed ? { paddingTop: rows.paddingTop, paddingBottom: rows.paddingBottom } : undefined}
+    >
+      {showsDiscHeadings
+        ? trackGroups.map((group) => <li className="collection-detail__disc" key={group.discNumber}><h2>Disco {group.discNumber}</h2><ol className="collection-detail__disc-tracks">{group.tracks.map(renderTrack)}</ol></li>)
+        : visibleSongs.map((song, offset) => renderTrack(song, rows.start + offset))}
+    </ol>
+  )
+  // dnd-kit solo se monta si la lista se puede reordenar: en «Música que me gusta» y los álbumes no hace falta
+  // un contexto de arrastre con 6 000 destinos registrados.
+  const content = trackGroups.flatMap((group) => group.tracks).length > 0 ? (reorderable ? (
     <DndContext
       collisionDetection={closestCenter}
       modifiers={dragModifiers}
@@ -90,19 +120,9 @@ export default function CollectionTrackList({
         if (over && active.id !== over.id) onMoveSong?.(active.id, over.id)
       }}
     >
-      <SortableContext items={songs.map((song) => song.trackKey ?? song.id)} strategy={verticalListSortingStrategy}>
-        <ol
-          className="collection-detail__track-list"
-          ref={listRef}
-          style={rows.isWindowed ? { paddingTop: rows.paddingTop, paddingBottom: rows.paddingBottom } : undefined}
-        >
-          {showsDiscHeadings
-            ? trackGroups.map((group) => <li className="collection-detail__disc" key={group.discNumber}><h2>Disco {group.discNumber}</h2><ol className="collection-detail__disc-tracks">{group.tracks.map(renderTrack)}</ol></li>)
-            : visibleSongs.map((song, offset) => renderTrack(song, rows.start + offset))}
-        </ol>
-      </SortableContext>
+      <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>{list}</SortableContext>
     </DndContext>
-  ) : (
+  ) : list) : (
     <div className="collection-detail__empty"><ListPlus size={25} strokeWidth={1.6} aria-hidden="true" /><strong>{emptyState?.title ?? 'Todavía no hay canciones'}</strong><span>{emptyState?.text ?? 'Añade canciones para comenzar esta selección.'}</span></div>
   )
 

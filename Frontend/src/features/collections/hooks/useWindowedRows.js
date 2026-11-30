@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { onLayoutSync } from '../../../lib/layoutSync.js'
 import { computeWindow, FALLBACK_PITCH, windowPadding } from './windowMath.js'
 
 const INITIAL_ROWS = 40
@@ -73,8 +74,10 @@ export default function useWindowedRows({ count, enabled, frozen = false, listRe
     const resizeObserver = new ResizeObserver(schedule)
     resizeObserver.observe(list)
     if (scroller !== document.scrollingElement) resizeObserver.observe(scroller)
+    const offSync = onLayoutSync(update)
 
     return () => {
+      offSync()
       cancelAnimationFrame(frameId)
       target.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)

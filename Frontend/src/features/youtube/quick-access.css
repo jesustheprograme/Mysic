@@ -99,5 +99,5 @@
   white-space: nowrap;
 }
 
-.qa-tile__title { font-size: 13px; font-weight: 600; }
+.qa-tile__title { font-size: 13px; font-weight: 500; }
 .qa-tile__sub { color: #a9adb3; font-size: 12px; }

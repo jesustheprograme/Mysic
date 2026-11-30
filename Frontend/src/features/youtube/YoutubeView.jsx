@@ -82,6 +82,7 @@ function YoutubeView({
   onRemoveSongFavorites,
   mysicPlaylists,
   onOpenMysicPlaylist,
+  onSetTrackInPlaylist,
   onToggleSongFavorite,
   favoriteStoragePrefix = 'mysic:youtube',
   playbackToggleNonce = 0,
@@ -145,7 +146,8 @@ function YoutubeView({
     }
     mirror('album', ['albums'], likedAlbumIds, addAlbumFavorites, removeAlbumFavorites)
     mirror('artist', ['artists', 'subscriptions'], likedArtistIds, addArtistFavorites, removeArtistFavorites)
-  }  // Máquina de estados de la cuenta (ver accountState.js): arranca con la instantánea no sensible guardada para
+  }
+  // Máquina de estados de la cuenta (ver accountState.js): arranca con la instantánea no sensible guardada para
   // este usuario, de modo que una cuenta ya vinculada nunca se pinta como nueva mientras se confirma.
   const [accountState, dispatchAccount] = useReducer(reduceAccount, favoriteStoragePrefix, (prefix) => {
     const state = initialAccountState(readAccountSnapshot(prefix))
@@ -1132,7 +1134,7 @@ function YoutubeView({
     accountNotice, landing: { refreshing: browse.loading && !isEmptyLanding(shownView.data), scope: landingReadScope, source: landingSource },
     libraryData, libraryMeta, libraryOpening, libraryStatus, loadMoreLibrary, retryAccount: () => accountLoadRef.current?.(),    downloadedIds: downloads.downloadedIds, enqueueSongs, playShuffled: playShuffledSongs, startRadio, toggleDownload,
     account, accountBusy, accountError, accountHelpOpen, actionError, browse: shownBrowse, changeTab, connectDesktopSession, connectMusicSession, desktopSessionAvailable, disconnectAccount, downloads, goBack, likedAlbumIds, openLiked,
-    likedArtistIds, likedSongIds, mysicPlaylists, onAddToPlaylist, onOpenMysicPlaylist, openAlbum, openArtist, openArtistSongs, openPlaylist, player, playSongRadio, playSongs,
+    likedArtistIds, likedSongIds, mysicPlaylists, onAddToPlaylist, onOpenMysicPlaylist, onSetTrackInPlaylist, openAlbum, openArtist, openArtistSongs, openPlaylist, player, playSongRadio, playSongs,
     renderSongActions, searchType: browse.searchType, selectSearchEntity, setAccountHelpOpen, startAccountLink,
     officialLibraryBusy, showDownloads, startPlaylist, syncOfficialLibrary, toggleAlbumFavorite, toggleArtistFavorite, toggleSongFavorite: onToggleSongFavorite,
   }

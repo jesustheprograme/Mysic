@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowLeft, ArrowUp, Search } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { groupTracksByDisc } from '../../lib/tracks.js'
 import { useArtworkAccent } from '../adaptive-theme/useArtworkAccent.js'
@@ -31,6 +31,7 @@ function CollectionDetailView({
   onToggleCollectionFavorite,
   onTogglePinned,
   renderTrackActions,
+  extras,
   selectedSongId,
   selectedSongAlbumId,
   selectedSongPlaying,
@@ -50,12 +51,14 @@ function CollectionDetailView({
   ))
   const collectionIsPlaying = selectedSongBelongsToCollection && selectedSongPlaying
   const collectionIsSaved = onTogglePinned ? Boolean(collection.pinned) : collectionFavorite
-  const trackGroups = collection.kind === 'Álbum' ? groupTracksByDisc(songs) : [{ discNumber: 1, tracks: songs }]
+  const isAlbum = collection.kind === 'Álbum'
+  // Con miles de canciones estos cálculos son O(n): solo se rehacen si cambia la lista.
+  const trackGroups = useMemo(() => (isAlbum ? groupTracksByDisc(songs) : [{ discNumber: 1, tracks: songs }]), [isAlbum, songs])
   const showsDiscHeadings = collection.kind === 'Álbum' && trackGroups.length > 1 && !searching
   const shownGroups = searching ? [{ discNumber: 1, tracks: visibleSongs }] : trackGroups
-  const albumTrackNumbers = new Map(
+  const albumTrackNumbers = useMemo(() => new Map(
     trackGroups.flatMap((group) => group.tracks).map((song, index) => [song.id, index + 1]),
-  )
+  ), [trackGroups])
   const selectedSong = songs.find((song) => (
     song.id === selectedSongId
       && (!selectedSongSource || selectedSongSource === (song.source === 'youtube' ? 'youtube' : 'local'))
@@ -131,6 +134,7 @@ function CollectionDetailView({
         collection={summaryCollection}
         collectionIsPlaying={collectionIsPlaying}
         collectionIsSaved={collectionIsSaved}
+        extras={extras}
         onDelete={onDelete}
         onDownloadCollection={onDownloadCollection ?? downloadCollection}
         onEdit={onEdit}

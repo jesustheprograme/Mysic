@@ -1,4 +1,5 @@
 import { useSortable } from '@dnd-kit/sortable'
+import { memo } from 'react'
 import { CSS } from '@dnd-kit/utilities'
 import { GripVertical, ListPlus } from 'lucide-react'
 import HeartToggle from '../../../components/HeartToggle.jsx'
@@ -44,8 +45,13 @@ function TrackPlaybackButton({ displayTrackNumber, index, isPlaying, isSelected,
 const dateFormat = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric' })
 
 /**
- * Columna "Álbum" de la tabla: solo canciones con álbum real (con id), como enlace. Sin id YouTube pone un texto de
- * relleno ("Sencillo"), que no es un álbum: la celda queda vacía, como en limusic.
+ * Una fila de canción. FilaCancionOrdenable elige entre dos variantes con el mismo aspecto:
+ * - FilaSortable: la de las playlists que se reordenan (envuelve la base con useSortable de dnd-kit).
+ * - FilaCancionBase directa: álbumes y listas de solo lectura, como «Música que me gusta». Sin hooks de dnd-kit: en una lista
+ *   de miles de canciones cada fila registraba un arrastrable y un destino aunque estuviera desactivado.
+ *
+ * Va envuelta en memo: al desplazar solo se monta la fila que entra. Las props deben ser primitivas o funciones estables;
+ * CollectionTrackList estabiliza los manejadores del padre con useStableCallback.
  */
 function TrackAlbum({ albumId, albumTitle, onAlbumSelect }) {
   if (!albumId || !albumTitle) return <span className="collection-detail__track-album" />
@@ -108,9 +114,24 @@ function TrackActions({ isLiked, onAddToPlaylist, onToggleFavorite, renderTrackA
   )
 }
 
-export default function FilaCancionOrdenable({
+/**
+ * Una fila de canción. Dos variantes con el mismo aspecto:
+ * - `FilaSortable`: la de las playlists que se reordenan (usa dnd-kit).
+ * - `FilaFija`: la de álbumes y listas de solo lectura, como «Música que me gusta». No lleva ningún hook de
+ *   dnd-kit: en una lista de miles de canciones cada fila registraba un arrastrable y un destino en el
+ *   contexto aunque estuviera desactivado, y se volvía a renderizar entera con cada fotograma de scroll.
+ *
+ * Todas las props son primitivas o funciones estables y la fila va envuelta en `memo`: al desplazar, solo se
+ * monta la fila que entra; las que ya estaban no se vuelven a renderizar.
+ */
+function FilaCancionBase({
+  addedAt,
+  contextSongs,
   displayTrackNumber,
   index,
+  isLiked,
+  isPlaying,
+  isSelected,
   onAddToPlaylist,
   onAlbumSelect,
   onArtistSelect,
@@ -122,41 +143,20 @@ export default function FilaCancionOrdenable({
   reorderable,
   renderTrackActions,
   song,
-  status,
+  sortable,
   variant,
 }) {
-  const { addedAt, isLiked, isPlaying, isSelected } = status
   // "table": playlist con columnas (número, carátula, título, álbum, fecha); "playlist": carátula como botón; "album": número.
   const table = variant === 'table'
   const showsTrackArtwork = variant === 'playlist'
-  const {
-    attributes,
-    isDragging,
-    isOver,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-  } = useSortable({
-    id: song.trackKey ?? song.id,
-    disabled: !reorderable,
-    transition: {
-      duration: 260,
-      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-    },
-  })
-  // Solo la transición que dnd-kit pide mientras se reordena. Antes se añadían aquí seis transiciones
-  // más en línea (color, fondo, sombra, opacidad, contorno, escala): al ser estilos en línea ganaban
-  // a cualquier CSS y cada fila de la lista las animaba. Las filas de una lista no deben animarse.
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition: transition || undefined,
-  }
+  const { isDragging = false, isOver = false, setNodeRef, style, attributes, listeners } = sortable ?? {}
+  // Las acciones de una favorita o de la que suena se ven siempre (antes `:has([aria-pressed='true'])` en el CSS).
   const className = [
     'collection-detail__track',
     table && 'collection-detail__track--table',
     song.source === 'youtube' && 'collection-detail__track--menu',
     reorderable && 'collection-detail__track--reorderable',
+    (isLiked || isPlaying) && 'collection-detail__track--keep-actions',
     isSelected && 'collection-detail__track--active',
     isDragging && 'collection-detail__track--dragging',
     isOver && !isDragging && 'collection-detail__track--drop-target',
@@ -165,12 +165,15 @@ export default function FilaCancionOrdenable({
   const albumId = song.albumId ?? song.album?.id ?? song.albumMemberships?.[0]?.id
   const albumTitle = song.albumTitle ?? song.album?.title ?? song.albumMemberships?.[0]?.title
 
+  // La lista pasa un único onSongSelect estable; el contexto de la canción (su lista) se añade aquí.
+  const selectSong = (songId) => onSongSelect(songId, { contextSong: song, contextSongs })
+
   function toggleTrackPlayback() {
     if (isSelected) {
       onPlaybackToggle?.()
       return
     }
-    onSongSelect(song.id)
+    selectSong(song.id)
   }
 
   return (
@@ -181,7 +184,7 @@ export default function FilaCancionOrdenable({
         onPointerDown={() => onSongIntent?.(song, true)}
         onPointerEnter={() => onSongIntent?.(song)}
         ref={(node) => {
-        setNodeRef(node)
+        setNodeRef?.(node)
           if (nodeRef) nodeRef.current = node
         }}
       style={style}
@@ -202,7 +205,7 @@ export default function FilaCancionOrdenable({
       {table && (song.artwork
         ? <img className="collection-detail__track-thumb" src={sizedImage(song.artwork, 44)} alt="" width="44" height="44" loading="lazy" decoding="async" />
         : <i className="collection-detail__track-thumb" aria-hidden="true" />)}
-      <TrackMetadata albumId={albumId} albumTitle={albumTitle} artistId={artistId} onAlbumSelect={onAlbumSelect} onArtistSelect={onArtistSelect} onSongSelect={onSongSelect} song={song} variant={variant} />
+      <TrackMetadata albumId={albumId} albumTitle={albumTitle} artistId={artistId} onAlbumSelect={onAlbumSelect} onArtistSelect={onArtistSelect} onSongSelect={selectSong} song={song} variant={variant} />
       {table && <TrackAlbum albumId={albumId} albumTitle={albumTitle} onAlbumSelect={onAlbumSelect} />}
       {table && <TrackAddedAt at={addedAt} />}
       <TrackActions isLiked={isLiked} onAddToPlaylist={onAddToPlaylist} onToggleFavorite={onToggleFavorite} renderTrackActions={renderTrackActions} song={song} />
@@ -211,3 +214,29 @@ export default function FilaCancionOrdenable({
     </li>
   )
 }
+
+function FilaSortable(props) {
+  const { reorderable, song } = props
+  const { attributes, isDragging, isOver, listeners, setNodeRef, transform, transition } = useSortable({
+    id: song.trackKey ?? song.id,
+    disabled: !reorderable,
+    transition: {
+      duration: 260,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+    },
+  })
+  // Solo la transición que dnd-kit pide mientras se reordena. Antes se añadían aquí seis transiciones
+  // más en línea (color, fondo, sombra, opacidad, contorno, escala): al ser estilos en línea ganaban
+  // a cualquier CSS y cada fila de la lista las animaba. Las filas de una lista no deben animarse.
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition: transition || undefined,
+  }
+  return <FilaCancionBase {...props} sortable={{ attributes, isDragging, isOver, listeners, setNodeRef, style }} />
+}
+
+function FilaCancionOrdenable(props) {
+  return props.reorderable ? <FilaSortable {...props} /> : <FilaCancionBase {...props} />
+}
+
+export default memo(FilaCancionOrdenable)

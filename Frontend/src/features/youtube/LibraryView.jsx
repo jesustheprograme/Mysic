@@ -1,4 +1,4 @@
-import { ArrowDownAZ, RefreshCw, Search } from 'lucide-react'
+import { ArrowDownAZ, Search } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { sizedImage } from '../../lib/imageSize.js'
 import ArtistCard from '../discovery/ArtistCard.jsx'
@@ -139,7 +139,7 @@ const TAB_KINDS = {
 }
 
 export default function LibraryView({ controller, data, renderSongs }) {
-  const { downloads, libraryStatus, loadMoreLibrary, officialLibraryBusy, openAlbum, openArtist, openPlaylist, playSongs, syncOfficialLibrary } = controller
+  const { downloads, libraryStatus, loadMoreLibrary, openAlbum, openArtist, openPlaylist, playSongs, syncOfficialLibrary } = controller
   const meta = controller.libraryMeta ?? emptyMeta()
   const [tab, setTabState] = useState(lastTab)
   const setTab = (next) => {
@@ -229,9 +229,8 @@ export default function LibraryView({ controller, data, renderSongs }) {
               <ArrowDownAZ size={15} strokeWidth={1.8} aria-hidden="true" /> A-Z
             </button>
           )}
-          <button className="artists-page__pill" type="button" disabled={officialLibraryBusy} onClick={() => syncOfficialLibrary({ fresh: true, show: false })} title="Volver a traer tus Me gusta y playlists de YouTube Music">
-            <RefreshCw className={officialLibraryBusy ? 'yt-spin' : undefined} size={15} strokeWidth={1.8} aria-hidden="true" /> Sincronizar
-          </button>
+          {/* Sin botón «Sincronizar»: la biblioteca se sincroniza sola (al arrancar, al abrir esta página, al volver a la
+              ventana y cada 5 minutos; ver YoutubeView). Solo queda «Reintentar» si una sincronización falla. */}
         </div>
       </div>
 

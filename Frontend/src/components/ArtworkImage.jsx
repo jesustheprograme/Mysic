@@ -20,6 +20,7 @@ export default function ArtworkImage({ url, size, className, alt = '' }) {
       src={src}
       alt={alt}
       decoding="async"
+      fetchPriority="high"
       style={url !== src ? { backgroundImage: `url("${url}")`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
       onError={count < sources.length - 1 ? next : undefined}
       onLoad={(event) => { if (isMissingThumb(event.currentTarget) && count < sources.length - 1) next() }}

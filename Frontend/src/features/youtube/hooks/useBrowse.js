@@ -365,7 +365,12 @@ export function useBrowse({ progressive = false } = {}) {
     if (!id || (viewRef.current.kind === 'artist' && viewRef.current.data?.id === id)) return;
     return openDetail('artist', (signal) => loadArtist(id, signal));
   }, [openDetail]);
-  const openArtistSongs = useCallback((id) => id && openDetail('artist-songs', (signal) => api.artistSongs(id, signal)), [openDetail]);
+  // «Ver todo»: las canciones (o los vídeos del canal) y, junto a ellas, la página del artista (ya en caché si se viene
+  // de ella), de donde salen las pastillas: álbumes, EP, sencillos, vídeos y listas. Si la página falla, quedan las canciones.
+  const openArtistSongs = useCallback((id) => id && openDetail('artist-songs', async (signal) => {
+    const [songs, page] = await Promise.all([api.artistSongs(id, signal), loadArtist(id, signal).catch(() => null)]);
+    return { ...songs, page };
+  }), [openDetail]);
   const openAlbum = useCallback((id) => id && openDetail('album', (signal) => api.album(id, signal)), [openDetail]);
   const openPlaylist = useCallback((id) => id && openDetail('playlist', (signal) => api.playlist(id, signal)), [openDetail]);
   // Una playlist de Mysic (creada aquí o importada de Spotify): se abre con la misma página que las de YouTube Music.

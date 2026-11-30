@@ -215,6 +215,14 @@ export const api = {
     for (const id of new Set([playlistId, `VL${playlistId}`, playlistId.replace(/^VL/, '')])) details.forget('playlist', id)
     return result
   },
+  // Crear, renombrar y borrar playlists en la cuenta de YouTube Music vinculada (rutas propias de Mysic en el servidor).
+  createPlaylist: ({ title, description, videoIds }) => send('/playlist', 'POST', { title, description, videoIds }),
+  renamePlaylist: (playlistId, { title, description }) => send(`/playlist/${encodeURIComponent(playlistId)}`, 'PATCH', { title, description }),
+  deletePlaylist: async (playlistId) => {
+    const result = await send(`/playlist/${encodeURIComponent(playlistId)}`, 'DELETE')
+    for (const id of new Set([playlistId, `VL${playlistId}`, playlistId.replace(/^VL/, '')])) details.forget('playlist', id)
+    return result
+  },
   recommendations: (id, signal) => fetchJson(`/recommendations/${encodeURIComponent(id)}`, signal),
   // Comentarios de YouTube (ruta propia de Mysic en el servidor). Un 404 significa que el servidor aún no la tiene.
   comments: (id, { sort = 'top', page = 0 } = {}, signal) => fetchJson(`/comments/${encodeURIComponent(id)}?sort=${sort}&page=${page}`, signal, 0),

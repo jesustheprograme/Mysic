@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "updater",
+  "description": "Buscar, descargar e instalar actualizaciones: solo la ventana principal",
+  "windows": ["main"],
+  "permissions": [
+    "core:app:allow-version",
+    "updater:default",
+    "process:allow-restart"
+  ]
+}

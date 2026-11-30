@@ -1,0 +1,211 @@
+/* «Todas las canciones» de un artista y «Vídeos» de un canal. Ocupa el mismo ancho que Inicio: la página ya recibe el
+   relleno lateral de .music-app__main, así que aquí NO se añade otro (antes sumaba ~100 px por lado y la lista quedaba
+   en un tercio de la pantalla). Se escribe con `.music-app` delante para ganar a colecciones.css y minimal.css.
+   Movimiento (Corporate): entradas de 300-360 ms, escalón de 24-30 ms, solo opacity/transform. */
+.music-app .artist-songs-page {
+  --as-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --as-inset: 24px; /* margen lateral normal de la zona de contenido en escritorio */
+  position: relative;
+  min-height: 0;
+  margin: 0;
+  padding: 14px var(--as-inset) 80px;
+  background: transparent;
+}
+
+/* Igual que la página del artista (minimal.css): la zona de contenido no lleva relleno y la página parte de su esquina.
+   Así la flecha de volver, absoluta a 18 px de la esquina (clase compartida con la del artista), queda en el mismo
+   píxel. El relleno lateral lo pone la propia página. La regla con `.music-app--player-open` es para ganar a la de
+   `.home-page`, que con el reproductor abierto recorta el margen izquierdo de las páginas con tarjetas. */
+.music-app .music-app__main:has(.artist-songs-page),
+.music-app.music-app--player-open .music-app__main:has(.artist-songs-page) { padding: 0; }
+/* Misma posición que la flecha de la página del artista (minimal.css: `.artist-profile__hero .collection-detail__back`),
+   no la de las colecciones (20/28 px). */
+.music-app .artist-songs-page .collection-detail__back { top: 14px; left: 20px; }
+/* Encabezado reciclado de la Biblioteca: el título (`lib-page__title`) y la fila de pastillas (`lib-tabs`) son las clases
+   de library-view.css, sin tocar. Aquí solo se les deja a la izquierda el sitio de la flecha de volver (20 px de margen
+   + 36 px de flecha + 14 px de aire, descontado el relleno de la página) y se añade el contador de cada pastilla. */
+.music-app .artist-songs-page__header {
+  position: static;
+  display: grid;
+  gap: 14px;
+  padding: 0 0 18px calc(70px - var(--as-inset));
+  animation: as-in 340ms var(--as-ease) backwards;
+}
+
+.lib-tabs__count { margin-left: 7px; opacity: 0.6; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.lib-tabs button[aria-selected='true'] .lib-tabs__count { opacity: 0.85; }
+
+/* Cada pastilla es un panel distinto: entra con el mismo movimiento corto que el resto de la página. */
+.music-app .artist-songs-page__panel { animation: as-in 300ms var(--as-ease) backwards; }
+/* ---------- Canales: se reciclan tal cual las tarjetas de la Biblioteca (HomeRail `wrap`) ----------
+   Misma carátula cuadrada, mismo ancho fijo de tarjeta (--shelf-card, el de «Editar inicio») y mismas columnas que
+   la Biblioteca. Solo se añade lo que una canción de vídeo necesita: la duración como insignia sobre la carátula. */
+.music-app .home-page.artist-videos-page { padding-top: 0; gap: 0; }
+
+/* La rejilla de la Biblioteca va centrada (minimal.css: `justify-content: center`); aquí las tarjetas arrancan en el mismo
+   borde izquierdo que el contenido de la página. El resto (ancho fijo y columnas) es el de la Biblioteca. Vale para todas
+   las pastillas de tarjetas: álbumes, EP, sencillos, vídeos y listas. */
+.music-app .home-page.artist-videos-page .home-shelf > .home-shelf__rail.home-shelf__rail--wrap { justify-content: start; }
+
+.music-app .home-page.artist-videos-page .home-shelf-card__badge {
+  top: auto;
+  right: auto;
+  bottom: 8px;
+  left: 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.72);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Títulos de vídeo (sobre todo japoneses): dos líneas en vez de una cortada. */
+.music-app .home-page.artist-videos-page .home-shelf-card__title {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* Un canal puede traer cientos de vídeos: lo de fuera de pantalla no se maqueta ni se pinta. */
+.music-app .home-page.artist-videos-page .home-shelf-card { content-visibility: auto; contain-intrinsic-size: auto 230px; animation: as-in 360ms var(--as-ease) backwards; }
+/* ---------- Artistas: bloques por lanzamiento a todo el ancho ---------- */
+/* Masonry: el JS reparte los bloques en `--cols` columnas (cada uno a la más corta); aquí solo se maqueta. */
+.music-app .artist-songs-masonry {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  align-items: start;
+  gap: 36px;
+  padding-top: 22px;
+}
+
+.music-app .artist-songs-masonry__col { min-width: 0; display: grid; gap: 40px; }
+
+.music-app .artist-songs-album {
+  min-width: 0;
+  align-content: start;
+  display: grid;
+  gap: 12px;
+  /* Sin content-visibility: con alturas distintas por bloque, el tamaño estimado de los ocultos movía el scroll. */
+  animation: as-in 360ms var(--as-ease) calc(var(--i, 0) * 30ms + 60ms) backwards;
+}
+
+.music-app .artist-songs-album__header { grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+
+.music-app .artist-songs-album__header img {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--m-line, oklch(1 0 0 / 0.1));
+}
+
+.music-app .artist-songs-album__titles { min-width: 0; display: grid; gap: 2px; }
+
+.music-app .artist-songs-album__header button {
+  overflow: hidden;
+  padding: 0;
+  font-size: 16px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-app .artist-songs-album__titles small { color: var(--m-text-dim, #9aa19f); font-size: 13px; }
+
+.music-app .artist-songs-album ol { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+
+.music-app .artist-songs-album li {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  border-radius: 8px;
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+
+.music-app .artist-songs-album li:hover { background: oklch(1 0 0 / 0.06); }
+.music-app .artist-songs-album li.is-active { background: color-mix(in srgb, var(--btn-accent, var(--m-accent, #c026d3)) 18%, transparent); }
+
+.music-app .artist-songs-album li > button {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  color: var(--m-text, #e6eae8);
+  font-size: 14px;
+  text-align: left;
+}
+
+.music-app .artist-songs-album li > button svg { flex: none; color: var(--m-text-dim, #9aa19f); transition: color 140ms ease, transform 200ms var(--as-ease); }
+.music-app .artist-songs-album li:hover > button svg { color: #fff; transform: scale(1.15); }
+
+.music-app .artist-songs-album li > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.music-app .artist-songs-album li > small { padding-right: 12px; color: var(--m-text-dim, #9aa19f); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+
+.music-app .artist-songs-page__empty { margin: 0; padding: 56px 0; color: var(--m-text-dim, #9aa19f); font-size: 15px; text-align: center; }
+
+/* ---------- Lanzamientos plegables: 3 canciones y la cuarta a medias, con desvanecido ----------
+   El plegado anima `max-height` (las filas tienen alto fijo, así que se conoce el valor) y el desvanecido anima una
+   propiedad registrada (`--as-fade`): al desplegar el degradado se encoge a 0 a la vez que crece la lista. */
+@property --as-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.music-app .artist-songs-album__list {
+  --as-fade: 0px;
+  max-height: var(--as-full, none);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--as-fade)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--as-fade)), transparent);
+  transition: max-height 380ms var(--as-ease), --as-fade 380ms var(--as-ease);
+}
+
+/* 3 filas de 42 px + ~80 % de la cuarta (34 px), que se funde con el fondo oscuro solo en los últimos 36 px:\n   así se lee casi entera y se nota que hay más. */
+.music-app .artist-songs-album__list--collapsed {
+  --as-fade: 36px;
+  max-height: 160px;
+}
+
+.music-app .artist-songs-album__toggle {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--m-text-dim, #9aa19f);
+  background: oklch(1 0 0 / 0.06);
+  cursor: pointer;
+  transition: color 160ms ease, background-color 160ms ease, transform 200ms var(--as-ease);
+}
+
+.music-app .artist-songs-album__toggle svg { transition: transform 320ms var(--as-ease); }
+.music-app .artist-songs-album__toggle--open svg { transform: rotate(180deg); }
+.music-app .artist-songs-album__toggle:hover { color: #fff; background: oklch(1 0 0 / 0.14); }
+.music-app .artist-songs-album__toggle:active { transform: scale(0.92); }
+/* Foco de teclado visible (los botones no tenían ninguno). */
+.music-app .collection-detail__back:focus-visible,
+.music-app .artist-songs-album li > button:focus-visible,
+.music-app .artist-songs-album__header button:focus-visible,
+.music-app .artist-songs-album__toggle:focus-visible {
+  outline: 2px solid var(--btn-accent, var(--m-accent, #c026d3));
+  outline-offset: 2px;
+}
+
+@keyframes as-in {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-app .artist-songs-page__header,
+  .music-app .home-page.artist-videos-page .home-shelf-card,
+  .music-app .artist-songs-album { animation: none; }
+  .music-app .artist-songs-album__list,
+  .music-app .artist-songs-album__toggle,
+  .music-app .artist-songs-album__toggle svg { transition: none; }
+}

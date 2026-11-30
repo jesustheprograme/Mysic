@@ -34,6 +34,8 @@
   height: 29px;
   flex-basis: 29px;
   color: #87918e;
+  /* Sin transición en las filas de una lista: al desplazar con el puntero quieto cada fila que pasa lo anima. */
+  transition: none;
 }
 
 .heart-container--song-row[aria-pressed='true'] {

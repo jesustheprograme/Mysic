@@ -82,8 +82,12 @@ function extractAccent(url) {
   return { promise, cancel: () => { job.cancelled = true } }
 }
 
-/** Color de acento de la portada, o null mientras carga o si no se puede leer. `enabled:false` no descarga nada. */
-export function useArtworkAccent(url, { enabled = true } = {}) {
+/**
+ * Color de acento de la portada, o null mientras carga o si no se puede leer. `enabled:false` no descarga nada.
+ * `keepPrevious`: mientras se calcula el de la portada nueva se sigue devolviendo el anterior, para pasar de un color
+ * a otro sin caer un instante en el color por defecto (lo usa el reproductor al cambiar de canción).
+ */
+export function useArtworkAccent(url, { enabled = true, keepPrevious = false } = {}) {
   const [state, setState] = useState({ url: null, accent: null })
 
   useEffect(() => {
@@ -105,6 +109,7 @@ export function useArtworkAccent(url, { enabled = true } = {}) {
     }
   }, [url, enabled])
 
-  // Evita mostrar el color de la canción anterior mientras carga la nueva portada.
-  return state.url === url ? state.accent : null
+  if (!url || !enabled) return null
+  // Sin `keepPrevious` no se muestra el color de la portada anterior mientras carga la nueva.
+  return keepPrevious || state.url === url ? state.accent : null
 }

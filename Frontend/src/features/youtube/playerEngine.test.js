@@ -4,14 +4,41 @@ import {
   RELEASE_AUDIO_MS,
   RELEASE_CLOSED_MS,
   RELEASE_PAUSED_MS,
+  STALE_AFTER_PAUSE_MS,
+  STALL_RELOAD_MS,
   clampSeek,
   engineReleaseDelay,
   isCurrentStreamSource,
+  isSameSong,
+  isStaleAfterPause,
   isSupersededPlay,
   resumePosition,
   shouldCreateEngine,
   shouldUseDirectAudio,
+  stallAction,
 } from './playerEngine.js'
+
+test('isSameSong: volver a elegir la canción cargada se detecta (para reiniciarla); sin canción nunca coincide', () => {
+  assert.equal(isSameSong('abc', 'abc'), true)
+  assert.equal(isSameSong('abc', 'xyz'), false)
+  assert.equal(isSameSong(undefined, undefined), false)
+  assert.equal(isSameSong(null, null), false)
+})
+
+test('isStaleAfterPause: solo una pausa larga obliga a recargar la fuente al reanudar', () => {
+  const now = 1_000_000_000
+  assert.equal(isStaleAfterPause(0, now), false, 'sin marca de pausa no hay nada que recargar')
+  assert.equal(isStaleAfterPause(now - 1000, now), false)
+  assert.equal(isStaleAfterPause(now - STALE_AFTER_PAUSE_MS, now), true)
+  assert.equal(isStaleAfterPause(now - STALE_AFTER_PAUSE_MS - 1, now), true)
+})
+
+test('stallAction: una pista que no arranca se reintenta una vez y después se avisa (no gira para siempre)', () => {
+  assert.equal(stallAction(0), 'reload')
+  assert.equal(stallAction(1), 'fail')
+  assert.equal(stallAction(5), 'fail')
+  assert.ok(STALL_RELOAD_MS >= 5000 && STALL_RELOAD_MS <= 30_000, 'ni tan corto que reintente cargas lentas ni tan largo que parezca colgado')
+})
 
 test('una canción restaurada en pausa no crea el iframe hasta que hay intención de reproducir', () => {
   assert.equal(shouldCreateEngine({ videoId: 'abc', usesAudio: false, armed: false }), false)

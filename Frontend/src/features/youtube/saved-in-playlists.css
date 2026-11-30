@@ -80,6 +80,6 @@
   white-space: nowrap;
 }
 
-.saved-in-card__list strong { font-size: 13px; font-weight: 650; color: #fff; }
+.saved-in-card__list strong { font-size: 13px; font-weight: 500; color: #fff; }
 .saved-in-card__list small { color: #a9adb3; font-size: 11.5px; }
 .saved-in-card__more { padding: 2px 4px 0; color: #a9adb3; font-size: 11px; }

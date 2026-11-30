@@ -2,10 +2,10 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 const { buildGoogleLinkChanges, googleVerificationMessage } = require('./auth')
 
-test('links Google to an existing password account with the same verified email', () => {
+test('Google verificado reemplaza una contraseña no verificada e invalida sus sesiones', () => {
   const updatedAt = new Date('2026-10-10T00:00:00Z')
   const changes = buildGoogleLinkChanges(
-    { providers: ['password'], avatarUrl: null },
+    { providers: ['password'], passwordHash: 'hash-del-atacante', tokenVersion: 4, avatarUrl: null },
     { sub: 'google-user-123', picture: 'https://example.com/avatar.jpg' },
     updatedAt,
   )
@@ -13,7 +13,9 @@ test('links Google to an existing password account with the same verified email'
   assert.deepEqual(changes, {
     avatarUrl: 'https://example.com/avatar.jpg',
     googleSub: 'google-user-123',
+    passwordHash: null,
     providers: ['password', 'google'],
+    tokenVersion: 5,
     updatedAt,
   })
 })

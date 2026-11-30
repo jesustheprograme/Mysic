@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { onLayoutSync } from '../lib/layoutSync.js'
 import './content-topbar.css'
 
 // Distancia de scroll (px) en la que la franja pasa de invisible a oscura del todo.
@@ -62,8 +63,10 @@ export default function ContentTopbar({ contentRef }) {
     // El ancho del área cambia sin que cambie su tamaño propio al plegar la barra lateral (se desplaza): también se
     // observa el contenedor de toda la app.
     observer.observe(shell)
+    const offSync = onLayoutSync(measure)
     content.addEventListener('scroll', onScroll, { passive: true })
     return () => {
+      offSync()
       observer.disconnect()
       content.removeEventListener('scroll', onScroll)
       if (frame) cancelAnimationFrame(frame)

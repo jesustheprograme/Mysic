@@ -1,9 +1,11 @@
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { ArrowLeft, ArrowRight, ChevronDown, Copy, Link, Link2, Link2Off, LogOut, Minus, Moon, Radio, RefreshCw, RotateCw, Square, Sun, UserRound, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, Copy, Download, Link,Link2, Link2Off, LogOut, Minus, Moon, Radio, RefreshCw, RotateCw, Square, Sun, UserRound, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import LinkDialog from '../features/link/LinkDialog.jsx'
 import { AUTOPLAY_EVENT, readAutoplay, writeAutoplay } from '../features/youtube/autoplay.js'
 import useTheme from '../features/theme/useTheme.js'
+import { useAppUpdate, useAppVersion } from '../features/updates/appUpdate.js'
+import UpdateBanner from '../features/updates/UpdateBanner.jsx'
 import { useAccountMenu } from '../features/youtube/accountMenuBridge.js'
 import './title-bar.css'
 
@@ -71,6 +73,41 @@ function useWindowControls() {
     minimize: () => getCurrentWindow().minimize(),
     toggleMaximize: () => getCurrentWindow().toggleMaximize(),
   }
+}
+
+/**
+ * «Buscar actualizaciones» con la versión instalada. No cierra el menú: el resultado se lee aquí mismo.
+ * Si hay versión nueva, el mismo botón la instala (el aviso flotante enseña el progreso).
+ */
+function UpdateMenuItem() {
+  const update = useAppUpdate()
+  const version = useAppVersion()
+  const busy = update.status === 'checking' || update.status === 'downloading' || update.status === 'installing'
+  const available = update.status === 'available'
+  let label = 'Buscar actualizaciones'
+  if (update.status === 'checking') label = 'Buscando actualizaciones…'
+  else if (available) label = `Instalar Mysic ${update.version} y reiniciar`
+  else if (update.status === 'downloading') label = 'Descargando actualización…'
+  else if (update.status === 'installing') label = 'Instalando actualización…'
+  else if (update.status === 'upToDate') label = 'Estás usando la última versión'
+  else if (update.status === 'error') label = update.failedStep === 'install' ? 'No se pudo instalar. Reintentar' : 'No se pudo comprobar. Reintentar'
+
+  return (
+    <button
+      className="titlebar__menu-item titlebar__menu-item--update"
+      type="button"
+      role="menuitem"
+      disabled={busy}
+      title={update.status === 'error' ? update.error : undefined}
+      onClick={available || update.failedStep === 'install' ? update.install : update.check}
+    >
+      {available ? <Download size={16} strokeWidth={1.8} aria-hidden="true" /> : <RefreshCw className={update.status === 'checking' ? 'titlebar__spin' : undefined} size={16} strokeWidth={1.8} aria-hidden="true" />}
+      <span className="titlebar__menu-update">
+        <span aria-live="polite">{label}</span>
+        {version && <small>Versión instalada: {version}</small>}
+      </span>
+    </button>
+  )
 }
 
 function UserMenu({ onLogout, user }) {
@@ -145,6 +182,8 @@ function UserMenu({ onLogout, user }) {
             <span>Reproducción automática: {autoplay ? 'activada' : 'desactivada'}</span>
           </button>
           <span className="titlebar__menu-separator" role="separator" />
+          <UpdateMenuItem />
+          <span className="titlebar__menu-separator" role="separator" />
           <button className="titlebar__menu-item titlebar__menu-item--danger" type="button" role="menuitem" onClick={onLogout}>
             <LogOut size={16} strokeWidth={1.8} aria-hidden="true" />
             <span>Cerrar sesión</span>
@@ -214,6 +253,7 @@ export default function TitleBar({ onLogout, user }) {
         </button>
       </div>
       {linkOpen && <LinkDialog onClose={() => setLinkOpen(false)} />}
+      <UpdateBanner />
     </header>
   )
 }

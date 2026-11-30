@@ -67,21 +67,12 @@
 .artist-card__open img, .artist-card__open > i { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
 
 /* Desvanecido: del color de la foto (oscurecido) en la base a transparente hacia la mitad. */
-.artist-card__shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to top,
-    color-mix(in srgb, var(--artist-tint) 55%, #000) 0%,
-    color-mix(in srgb, var(--artist-tint) 52%, #000 48%) 24%,
-    color-mix(in srgb, var(--artist-tint) 40%, transparent) 46%,
-    transparent 68%
-  );
-}
+/* Sin degradado inferior: el nombre se lee con su sombra de texto, y la foto se ve limpia. */
+.artist-card__shade { display: none; }
 
 .artist-card__copy { position: absolute; right: 14px; bottom: 50px; left: 14px; display: grid; gap: 3px; }
-.artist-card__copy strong { overflow: hidden; color: #fff; font-size: 17px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 8px rgb(0 0 0 / 0.45); }
-.artist-card__copy small { overflow: hidden; color: rgb(255 255 255 / 0.78); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.artist-card__copy strong { overflow: hidden; color: #fff; font-size: 17px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 10px rgb(0 0 0 / 0.8), 0 0 3px rgb(0 0 0 / 0.55); }
+.artist-card__copy small { overflow: hidden; text-shadow: 0 1px 8px rgb(0 0 0 / 0.8); color: rgb(255 255 255 / 0.85); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 
 .artist-card__actions { position: absolute; bottom: 10px; left: 10px; display: flex; align-items: center; }
 

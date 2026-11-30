@@ -18,7 +18,7 @@ const textOf = (value) => value?.simpleText ?? value?.runs?.map((run) => run.tex
 /** Las URLs de YouTube Music llevan el id de la playlist con prefijo VL; la API de edición lo quiere sin él. */
 export const barePlaylistId = (id) => String(id).replace(/^VL(?=PL|OLAK|RD|LL)/, '')
 
-/** Portada de una opción del diálogo: 	humbnails llega como lista de { thumbnails: [...] } (o directamente la lista). */
+/** Portada de una opción del diálogo: thumbnails llega como lista de { thumbnails: [...] } (o directamente la lista). */
 export function optionThumbnail(option) {
   const candidates = (Array.isArray(option?.thumbnails) ? option.thumbnails : [option?.thumbnails, option?.thumbnail])
     .flatMap((entry) => (Array.isArray(entry?.thumbnails) ? entry.thumbnails : Array.isArray(entry) ? entry : entry ? [entry] : []))
@@ -65,6 +65,51 @@ export function editPayload(playlistId, videoId, add) {
 }
 
 export const editSucceeded = (data) => data?.status === 'STATUS_SUCCEEDED'
+
+const TITLE_MAX = 150
+const DESCRIPTION_MAX = 5000
+const VIDEOS_PER_EDIT = 100
+
+/** Cuerpo de /playlist/create: siempre PRIVADA (la persona decide después si la publica desde YouTube Music). */
+export const createPayload = (title) => ({ title: String(title).trim().slice(0, TITLE_MAX), privacyStatus: 'PRIVATE' })
+
+/** Acciones de /browse/edit_playlist para renombrar y/o cambiar la descripción. Vacío si no hay nada que cambiar. */
+export function renameActions({ title, description } = {}) {
+  const actions = []
+  if (typeof title === 'string' && title.trim()) actions.push({ action: 'ACTION_SET_PLAYLIST_NAME', playlistName: title.trim().slice(0, TITLE_MAX) })
+  if (typeof description === 'string') actions.push({ action: 'ACTION_SET_PLAYLIST_DESCRIPTION', playlistDescription: description.slice(0, DESCRIPTION_MAX) })
+  return actions
+}
+
+/** Varias canciones de una vez, en tandas, sin duplicar las que ya estén. */
+export function addManyPayloads(playlistId, videoIds) {
+  const unique = [...new Set(videoIds)]
+  const payloads = []
+  for (let i = 0; i < unique.length; i += VIDEOS_PER_EDIT) {
+    payloads.push({
+      playlistId: barePlaylistId(playlistId),
+      actions: unique.slice(i, i + VIDEOS_PER_EDIT).map((videoId) => ({ action: 'ACTION_ADD_VIDEO', addedVideoId: videoId, dedupeOption: 'DEDUPE_OPTION_SKIP' })),
+    })
+  }
+  return payloads
+}
+
+/** El id de la playlist recién creada: el primer `playlistId` de la respuesta, esté donde esté. */
+export function findPlaylistId(data) {
+  const seen = new Set()
+  const walk = (node, depth = 0) => {
+    if (!node || typeof node !== 'object' || depth > 30 || seen.has(node)) return null
+    seen.add(node)
+    if (typeof node.playlistId === 'string' && PLAYLIST_ID_RE.test(node.playlistId)) return node.playlistId
+    for (const key in node) {
+      const found = walk(node[key], depth + 1)
+      if (found) return found
+    }
+    return null
+  }
+  const id = walk(data)
+  return id ? barePlaylistId(id) : null
+}
 
 const withTimeout = (promise, ms) => Promise.race([
   promise,
@@ -117,7 +162,91 @@ export function createPlaylistEditRoutes({ clientFor = (req) => getYoutubeForUse
     }, 'No se pudo modificar la playlist'),
   ]
 
+  const validVideoIds = (value) => (Array.isArray(value) ? value : []).map(String).filter((id) => VIDEO_ID_RE.test(id)).slice(0, 5000)
+
+  // POST /api/youtube/playlist  {title, description?, videoIds?}  → { playlistId, added }
+  // Crea una playlist PRIVADA en la cuenta vinculada y le añade las canciones. Una escritura no idempotente: no se reintenta.
+  const create = [
+    ready,
+    asyncRoute(async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store')
+      const title = String(req.body?.title ?? '').trim()
+      if (!title) return res.status(400).json({ code: 'BAD_REQUEST', error: 'La playlist necesita un título.' })
+      const youtube = await client(req, res)
+      if (!youtube) return undefined
+      let playlistId = null
+      try {
+        const data = await execute(youtube, '/playlist/create', createPayload(title))
+        playlistId = findPlaylistId(data)
+        if (!playlistId) throw Object.assign(new Error('YouTube Music no devolvió el id de la playlist'), { status: 502 })
+      } catch (error) {
+        console.warn(`No se pudo crear la playlist en YouTube Music: ${error.message}`)
+        return failed(res, error)
+      }
+      // Lo que falle a partir de aquí no deshace la creación: la playlist ya existe en la cuenta. Se informa de lo que faltó.
+      let added = 0
+      let partial = false
+      const description = String(req.body?.description ?? '')
+      try {
+        if (description.trim()) await execute(youtube, '/browse/edit_playlist', { playlistId, actions: renameActions({ description }) })
+        for (const payload of addManyPayloads(playlistId, validVideoIds(req.body?.videoIds))) {
+          const data = await execute(youtube, '/browse/edit_playlist', payload)
+          if (!editSucceeded(data)) throw new Error('STATUS_FAILED')
+          added += payload.actions.length
+        }
+      } catch (error) {
+        partial = true
+        console.warn(`La playlist ${playlistId} se creó, pero no se pudieron añadir todas las canciones: ${error.message}`)
+      }
+      return res.status(201).json({ ok: true, playlistId, added, partial })
+    }, 'No se pudo crear la playlist'),
+  ]
+
+  // PATCH /api/youtube/playlist/:id  {title?, description?}
+  const update = [
+    ready,
+    asyncRoute(async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store')
+      const playlistId = String(req.params.id || '')
+      const actions = renameActions(req.body)
+      if (!PLAYLIST_ID_RE.test(playlistId) || !actions.length) return res.status(400).json({ code: 'BAD_REQUEST', error: 'Playlist o cambios no válidos.' })
+      const youtube = await client(req, res)
+      if (!youtube) return undefined
+      try {
+        const data = await execute(youtube, '/browse/edit_playlist', { playlistId: barePlaylistId(playlistId), actions })
+        if (!editSucceeded(data)) return failed(res, { status: 403 })
+        return res.json({ ok: true, playlistId })
+      } catch (error) {
+        console.warn(`No se pudo renombrar la playlist de YouTube Music: ${error.message}`)
+        return failed(res, error)
+      }
+    }, 'No se pudo modificar la playlist'),
+  ]
+
+  // DELETE /api/youtube/playlist/:id   Solo borra la playlist de la cuenta vinculada; el cliente decide cuándo (confirmado).
+  const destroy = [
+    ready,
+    asyncRoute(async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store')
+      const playlistId = String(req.params.id || '')
+      // Nunca las listas automáticas de YouTube (Me gusta, Ver más tarde, mixes...): solo playlists propias PL.
+      if (!/^PL[A-Za-z0-9_-]{10,64}$/.test(barePlaylistId(playlistId))) return res.status(400).json({ code: 'BAD_REQUEST', error: 'Solo se pueden borrar playlists propias.' })
+      const youtube = await client(req, res)
+      if (!youtube) return undefined
+      try {
+        await execute(youtube, '/playlist/delete', { playlistId: barePlaylistId(playlistId) })
+        return res.json({ ok: true, playlistId: barePlaylistId(playlistId) })
+      } catch (error) {
+        console.warn(`No se pudo borrar la playlist de YouTube Music: ${error.message}`)
+        return failed(res, error)
+      }
+    }, 'No se pudo borrar la playlist'),
+  ]
+
   return {
+    create,
+    update,
+    destroy,
     targets: [
       ready,
       asyncRoute(async (req, res) => {

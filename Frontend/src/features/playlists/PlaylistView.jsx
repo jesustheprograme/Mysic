@@ -1,5 +1,6 @@
 import CollectionDetailView from '../collections/CollectionDetailView.jsx'
 import PlaylistDeleteModal from './PlaylistDeleteModal.jsx'
+import PlaylistSuggestions from './PlaylistSuggestions.jsx'
 import { reorderPlaylistTracks, resolvePlaylistSongs } from './playlistTracks.js'
 import { useState } from 'react'
 
@@ -16,6 +17,7 @@ function PlaylistView({
   onDownloadCollection,
   onPlaybackToggle,
   onReorderPlaylist,
+  onSetTrackInPlaylist,
   onSongSelect,
   onToggleFavorite,
   onTogglePinned,
@@ -91,6 +93,14 @@ function PlaylistView({
         selectedSongSource={selectedSongSource}
         renderTrackActions={renderTrackActions}
         songs={playlistSongs}
+        extras={onSetTrackInPlaylist && (
+          <PlaylistSuggestions
+            key={playlist.id}
+            onAdd={(song) => onSetTrackInPlaylist(playlist.id, { ...song, source: 'youtube' }, true)}
+            onPlay={(song) => onExternalSongSelect?.({ ...song, source: 'youtube' })}
+            songs={playlistSongs}
+          />
+        )}
       />
       {deleteModalOpen && (
         <PlaylistDeleteModal

@@ -245,7 +245,7 @@
 }
 
 .music-app .album-card__meta strong {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* Reproductor: reproducir es la única acción rellena y toma el acento de la portada.
@@ -545,9 +545,29 @@
   gap: 10px;
 }
 
-/* Sin pastillas de navegación el encabezado es solo el botón de editar: contenido más arriba. */
-.music-app .home-page > .yt-hub { gap: 0; margin-bottom: 14px; }
-.music-app .home-page > .yt-hub .yt-edit-home { width: 32px; height: 32px; flex: none; }
+/* Sin pastillas de navegación el encabezado es solo el botón de editar: contenido más arriba. Sin exigir `.home-page` como padre:`n   al arrancar el encabezado se pinta antes de que exista ese contenedor y salía con el estilo antiguo (más grande) hasta el primer clic. */
+.music-app .yt-hub { gap: 0; margin-bottom: 14px; }
+/* Mismo aspecto que las pastillas de ánimo que tiene al lado: redondo, de la misma altura (32 px), sin borde y con su mismo fondo suave. */
+.music-app .yt-hub .yt-edit-home.yt-edit-home {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  /* Centrado explícito: otra regla de botones lo dejaba en display:block y el icono quedaba pegado a la izquierda. */
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  transition: background-color 160ms ease;
+}
+.music-app .yt-hub .yt-edit-home.yt-edit-home:hover,
+.music-app .yt-hub .yt-edit-home.yt-edit-home:focus-visible,
+.music-app .yt-hub .yt-edit-home.yt-edit-home[aria-expanded='true'] {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
 /* Las pastillas de ánimo comparten fila con el botón de editar y se desplazan en horizontal dentro del resto del ancho. */
 .music-app .yt-hub__tabs-row > .yt-moods { flex: 1 1 auto; min-width: 0; margin: 0; padding-bottom: 0; }
 
@@ -572,7 +592,7 @@
 .music-app .home-page .home-shelf-card__title,
 .music-app .home-page .home-shelf-card__meta strong {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.35;
 }
 
@@ -691,6 +711,16 @@
 }
 
 .music-app .music-app__content { transition: --ambient-accent 700ms ease; }
+
+/* Botones y acentos con el color de la portada que suena. La luminosidad y el croma se acotan para que el texto
+   blanco de los botones se lea y el color no quede apagado ni chillón. Las páginas de álbum y playlist ya tienen
+   su propio color (--collection-accent) y mantienen el acento de siempre. */
+.music-app[data-song-accent] {
+  --m-accent: oklch(from var(--song-accent) clamp(0.56, l, 0.72) clamp(0.11, c, 0.2) h);
+}
+.music-app[data-song-accent] .music-app__content:has(.collection-detail) {
+  --m-accent: var(--coral, #ff6542);
+}
 
 .music-app .music-app__content {
   background-image: radial-gradient(120% 75% at 22% 0%, color-mix(in srgb, var(--ambient-accent) 34%, transparent), transparent 70%);
@@ -959,7 +989,7 @@
   }
 
   .music-app .collection-detail__track-main strong,
-  .music-app .collection-detail__track-title { font-size: 15px; font-weight: 600; }
+  .music-app .collection-detail__track-title { font-size: 15px; font-weight: 500; }
 }
 /* YouTube Music sin cuenta vinculada: solo un botón, centrado en el área de contenido. */
 .music-app .yt-connect {
@@ -1137,4 +1167,39 @@
   row-gap: 24px;
   overflow: visible;
   scroll-snap-type: none;
+}
+
+/* ==========================================================================
+ * Barra lateral plegada: solo iconos y más delgada (64 px; antes 92 px con el texto bajo cada icono).
+ * El nombre de cada entrada sigue ahí, oculto a la vista pero disponible para lectores de pantalla, y el `title` del
+ * botón lo enseña al pasar el cursor. Solo escritorio: por debajo de 760 px la barra es un cajón con su propio diseño.
+ * ========================================================================== */
+@media (min-width: 761px) {
+  .music-app--sidebar-collapsed { --sidebar-width: 64px; }
+
+  .music-app .app-sidebar--collapsed {
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+
+  .music-app .app-sidebar--collapsed .app-sidebar__navigation { gap: 6px; }
+
+  .music-app .app-sidebar--collapsed .app-sidebar__item {
+    width: 48px;
+    min-height: 48px;
+    grid-template-rows: 1fr;
+    align-content: center;
+    padding: 0;
+    border-radius: 12px;
+  }
+
+  .music-app .app-sidebar--collapsed .app-sidebar__item > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }

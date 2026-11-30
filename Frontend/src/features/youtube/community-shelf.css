@@ -60,7 +60,7 @@ button.cs-song:hover { background: oklch(1 0 0 / 0.06); }
   white-space: nowrap;
 }
 
-.cs-song strong { font-size: 13px; font-weight: 600; color: #f1f3f0; }
+.cs-song strong { font-size: 13px; font-weight: 500; color: #f1f3f0; }
 .cs-song small { color: var(--m-text-dim, #98a19d); font-size: 12px; }
 
 .cs-song--skeleton b { display: block; height: 10px; margin: 3px 0; border-radius: 4px; background: #1d2322; }
@@ -109,7 +109,7 @@ button.cs-song:hover { background: oklch(1 0 0 / 0.06); }
   overflow: hidden;
   color: #f1f3f0;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 500;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;

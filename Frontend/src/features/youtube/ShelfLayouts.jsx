@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Disc3, ListMusic, Play, RotateCcw, UserRound, UsersRound } from 'lucide-react'
 import HeartToggle from '../../components/HeartToggle.jsx'
 import { sizedImage } from '../../lib/imageSize.js'
+import { onLayoutSync } from '../../lib/layoutSync.js'
 import { ctxMenu } from './contextMenuStore.js'
 import { CardMenu, SongMenu } from './ItemMenus.jsx'
 import { adaptSong } from './lib/adapters.js'
@@ -44,7 +45,11 @@ function useGridColumns(ref) {
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(node)
-    return () => observer.disconnect()
+    const offSync = onLayoutSync(measure)
+    return () => {
+      offSync()
+      observer.disconnect()
+    }
   }, [ref])
   return columns
 }

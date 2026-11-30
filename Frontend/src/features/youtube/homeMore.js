@@ -65,5 +65,14 @@ export const isEndOfFeed = ({ pages, status }) => status === 502 && pages > 0
 /** ¿Merece la pena repetir la petición con el mismo token? Solo ante fallos pasajeros (servidor ocupado o lento). */
 export const isTransientFailure = ({ pages, status }) => status === 503 || status === 504 || (status === 502 && pages === 0)
 
+/**
+ * Carga automática CONTROLADA del Inicio: las páginas restantes se piden solas, sin esperar a desplazarse, pero de una
+ * en una (la siguiente no sale hasta que la anterior llegó) y con una pausa entre ellas. La primera espera algo más para
+ * que el Inicio ya recibido termine de pintarse sin competir con la red ni con el hilo principal.
+ */
+export const AUTOLOAD_FIRST_DELAY_MS = 700
+export const AUTOLOAD_GAP_MS = 300
+export const autoloadDelay = (pages) => (pages === 0 ? AUTOLOAD_FIRST_DELAY_MS : AUTOLOAD_GAP_MS)
+
 /** ¿Debe pedirse otra página sin que el usuario haga nada? Solo si está en reposo, hay token y nada falló. */
 export const canAutoload = (state) => state.status === 'idle' && Boolean(state.token)

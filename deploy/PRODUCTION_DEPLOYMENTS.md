@@ -1,5 +1,220 @@
 # Despliegues de producción
 
+## Resumen del lote 2026-11-19 22:43 UTC
+
+`DEPLOY_OK` — portadas de destinos de playlist: 200/200 pruebas y ruta protegida verificada.
+`DEPLOY_OK` — instalador 0.1.216: archivo público, tamaño y SHA-256 correctos.
+
+`TODO_OK` — los dos despliegues quedaron aplicados; servicios activos y readiness correcta.
+
+## 2026-11-19 22:43 UTC (17:43 America/Lima) — instalador web 0.1.216
+
+- Archivo: `deploy/downloads/Mysic-Setup.exe`, copia idéntica a `Mysic-Setup-0.1.216.exe`; 11.812.774 bytes, SHA-256 `add79695a8427710b37fa0f9c8b2a36945e6b30ac996ed39242207c5295a7d3b`
+- Integridad local: ambas copias coincidieron en tamaño y SHA-256 antes de subir
+- Directorio real: el `location /downloads/` de la configuración activa de Nginx usa `alias /srv/mysic/downloads/`
+- Base: producción servía la 0.1.212 esperada, 11.815.273 bytes y SHA-256 `f9cab86e0c193f82ddc7452bd248796001510fcfe40e351650dc23ffa91ca006`; propietario `root:root`, modo 0644
+- Respaldo: `/srv/mysic/releases/pre-installer-0.1.216-20261119T224247Z/Mysic-Setup.exe`, con el hash anterior verificado
+- Publicación: el nuevo archivo se verificó primero como `Mysic-Setup.exe.nuevo` y se sustituyó mediante `mv`; quedó `root:root` 0644
+- 6.1 URL pública: HTTP 200 y `Content-Length: 11812774`
+- 6.2 descarga pública: SHA-256 `add79695a8427710b37fa0f9c8b2a36945e6b30ac996ed39242207c5295a7d3b`
+- 6.3 readiness: HTTP 200 con `status: ready`; `mysic-api` y Nginx permanecieron activos y no se reinició ningún servicio
+- Reversión: no fue necesaria
+
+`DEPLOY_OK` — la URL pública entrega el instalador 0.1.216 íntegro.
+
+## 2026-11-19 22:42 UTC (17:42 America/Lima) — portadas en destinos de Guardar en playlist
+
+- Paquete: `mysic-backend-20261119-playlist-targets-art.tar.gz`
+- SHA-256: `5623adbb15b3d2c9bed3931fc0995097bca8b070e5f7d07677287c23435dcd96`
+- Alcance: `playlist-edit.mjs` añade `thumbnail` a cada destino y su prueba cubre listas anidadas/planas; no se modificaron frontend, `server.js`, `package.json`, `.env`, secretos, datos, dependencias ni Nginx
+- Respaldo: `/srv/mysic/releases/pre-playlist-targets-art-20261119T224046Z`, con los dos archivos, hashes, permisos, 199/199 pruebas previas y journal
+- Base e integridad: 2/2 hashes de `BASELINE.txt` correctos; SHA-256 externo correcto y 2/2 entradas de `MANIFEST.sha256` válidas antes de aplicar y en destino
+- Permisos: ambos archivos quedaron `ubuntu:ubuntu` 0644 con los hashes del manifiesto
+- Backend: `npm run check` correcto en el primer intento; 200/200 pruebas, 0 fallos y esquema Prisma válido. No fue necesario repetir la prueba sensible al tiempo de `persistentSearchCache`
+- Servicios: `mysic-api` activo y Nginx activo; readiness HTTP 200 `ready`; YouTube HTTP 200 con `ready: true`, `online: true`
+- 7.1 `GET /api/youtube/playlist/targets/dQw4w9WgXcQ` sin sesión: HTTP 401
+- 7.2 health HTTP 200 con `Server-Timing`; perfil de Q2000 HTTP 200; rutas personales sin sesión HTTP 401 en `home`, `library/overview` y `stream/dQw4w9WgXcQ`
+- 7.3 journal posterior: sin entradas de prioridad warning o superior
+- Reversión: no fue necesaria
+
+`DEPLOY_OK` — el backend de Guardar en playlist quedó preparado para devolver la portada de cada destino.
+
+## Resumen del lote 2026-11-19 20:28 UTC
+
+`DEPLOY_OK` — favoritos sincronizados: 199/199 pruebas y seis rutas protegidas verificadas sin escribir en ninguna cuenta.
+`DEPLOY_OK` — instalador 0.1.212: archivo público, tamaño y SHA-256 correctos.
+
+`TODO_OK` — los dos despliegues quedaron aplicados; servicios activos y readiness correcta.
+
+## 2026-11-19 20:28 UTC (15:28 America/Lima) — instalador web 0.1.212
+
+- Archivo: `deploy/downloads/Mysic-Setup.exe`, copia idéntica a `Mysic-Setup-0.1.212.exe`; 11.815.273 bytes, SHA-256 `f9cab86e0c193f82ddc7452bd248796001510fcfe40e351650dc23ffa91ca006`
+- Integridad local: ambas copias coincidieron en tamaño y SHA-256 antes de subir
+- Directorio real: el `location /downloads/` de la configuración activa de Nginx usa `alias /srv/mysic/downloads/`
+- Base: producción servía la 0.1.210 autorizada, 11.813.062 bytes y SHA-256 `231e07bb6776037d5ff545f827d91ffa395b0390aabf6bfd37ebf2786cc357f6`; propietario `root:root`, modo 0644
+- Respaldo: `/srv/mysic/releases/pre-installer-0.1.212-20261119T202742Z/Mysic-Setup.exe`, con el hash anterior verificado
+- Publicación: el nuevo archivo se verificó primero como `Mysic-Setup.exe.nuevo` y se sustituyó mediante `mv`; quedó `root:root` 0644
+- 6.1 URL pública: HTTP 200 y `Content-Length: 11815273`
+- 6.2 descarga pública: SHA-256 `f9cab86e0c193f82ddc7452bd248796001510fcfe40e351650dc23ffa91ca006`
+- 6.3 readiness: HTTP 200 con `status: ready`; `mysic-api` y Nginx permanecieron activos y no se reinició ningún servicio
+- Reversión: no fue necesaria
+
+`DEPLOY_OK` — la URL pública entrega el instalador 0.1.212 íntegro.
+
+## 2026-11-19 20:27 UTC (15:27 America/Lima) — favoritos sincronizados con YouTube Music
+
+- Paquete: `mysic-backend-20261119-library-rating.tar.gz`
+- SHA-256: `fcbf39b77499c06c7a20d63d3ae2604d09b83f068f542c5350f342620a8ecf2e`
+- Alcance: seis rutas `PUT`/`DELETE` para canción, álbum y artista bajo `/api/youtube/library/rating`; `server.js`, dos archivos nuevos y un registro de prueba. No se modificaron frontend, `.env`, secretos, datos, dependencias, Nginx ni `authPaths.js`
+- Respaldo: `/srv/mysic/releases/pre-library-rating-20261119T202538Z`, con `server.js`, `package.json`, hashes, permisos, 194/194 pruebas previas y journal
+- Base e integridad: 1/1 hash de `BASELINE.txt` correcto, los dos archivos nuevos ausentes, SHA-256 externo correcto y 3/3 entradas de `MANIFEST.sha256` válidas antes de aplicar y en destino
+- Aplicación: los tres archivos quedaron `ubuntu:ubuntu` 0644; `server.js` conservó CRLF y el hash `296f23cc…fb23e`; `src/library-rating.test.mjs` quedó registrado exactamente una vez después de `comments.test.mjs`, con `package.json` válido y sin BOM
+- Backend: `npm run check` correcto; 199/199 pruebas, 0 fallos y esquema Prisma válido (194 anteriores + 5 nuevas). Las pruebas usan un cliente falso y no escribieron en ninguna cuenta
+- Servicios: `mysic-api` activo y Nginx activo; readiness HTTP 200 `ready`; YouTube HTTP 200 con `ready: true`, `online: true`
+- 7.1 rutas sin sesión: HTTP 401 en `PUT` y `DELETE` para `song/dQw4w9WgXcQ`, `album/MPREb_1afh7aepuz4` y `artist/UCEUP4M9aU1pBOkMYV_KHQCA`; ninguna petición llegó a YouTube Music
+- 7.2 `GET /api/health`: HTTP 200 con `Server-Timing`; `library/overview` sin sesión: HTTP 401; perfil de Q2000: HTTP 200
+- 7.3 rutas personales sin sesión: HTTP 401 en `home`, `library/overview` y `stream/dQw4w9WgXcQ`
+- 7.4 journal posterior: sin entradas de prioridad warning o superior
+- Reversión: no fue necesaria
+
+`DEPLOY_OK` — las seis rutas de sincronización quedaron activas y protegidas, sin realizar escrituras reales durante la verificación.
+
+## Resumen del lote 2026-11-19
+
+`DEPLOY_OK` — buscador plano: 191/191 pruebas y búsquedas generales/filtros verificadas.
+`DEPLOY_OK` — perfil de canal: Q2000 muestra suscriptores, avatar, 8 vídeos y 20 playlists; la primera playlist respondió 401 sin sesión y quedó anotado.
+`DEPLOY_OK` — límite JSON v2: 194/194 pruebas y respuestas públicas 401/413/413 correctas.
+`DEPLOY_OK` — instalador 0.1.210: archivo público, tamaño y SHA-256 correctos.
+
+`TODO_OK` — los cuatro despliegues quedaron aplicados; servicios activos y readiness correcta.
+
+## 2026-11-19 19:05 UTC (14:05 America/Lima) — instalador web 0.1.210
+
+- Archivo: `deploy/downloads/Mysic-Setup.exe`, copia idéntica a `Mysic-Setup-0.1.210.exe`; 11.813.062 bytes, SHA-256 `231e07bb6776037d5ff545f827d91ffa395b0390aabf6bfd37ebf2786cc357f6`
+- Integridad local: las dos copias coincidieron en tamaño y SHA-256 antes de subir
+- Directorio real: el `location /downloads/` de la configuración activa de Nginx usa `alias /srv/mysic/downloads/`
+- Base: la 0.1.205 remota coincidió exactamente, 11.807.096 bytes y SHA-256 `ebd3f02509da607bf06dfeaf0100ca9649ddfba0a74707b78314118f797f2579`; propietario `root:root`, modo 0644
+- Respaldo: `/srv/mysic/releases/pre-installer-0.1.210-20261119T190537Z/Mysic-Setup.exe`, con el hash anterior verificado
+- Publicación: el nuevo archivo se verificó primero como `Mysic-Setup.exe.nuevo` y se sustituyó mediante `mv`; quedó `root:root` 0644
+- 6.1 URL pública: HTTP 200 y `Content-Length: 11813062`
+- 6.2 descarga pública: SHA-256 `231e07bb6776037d5ff545f827d91ffa395b0390aabf6bfd37ebf2786cc357f6`
+- 6.3 readiness: HTTP 200 con `status: ready`; `mysic-api` y Nginx permanecieron activos y no se reinició ningún servicio
+- Reversión: no fue necesaria
+
+`DEPLOY_OK` — la URL pública entrega el instalador 0.1.210 íntegro.
+
+## 2026-11-19 19:04 UTC (14:04 America/Lima) — límite JSON de 2 MB para playlists (v2)
+
+- Paquete: `mysic-backend-20261119-playlist-json-limit-v2.tar.gz`
+- SHA-256: `523f35751c71699086a42ea409cb54c86ca86c794635a741d05af1ed1302316b`
+- Alcance: límite JSON de 2 MB solo para `/api/playlists`, 32 kB para el resto y respuesta HTTP 413 para `entity.too.large`; no se modificaron frontend, `.env`, secretos, datos, dependencias, Nginx ni `authPaths.js`
+- Respaldo: `/srv/mysic/releases/pre-playlist-json-limit-20261119T190138Z`, con `server.js`, `package.json`, hashes, permisos, 192/192 pruebas previas y journal
+- Base e integridad: 1/1 hash de `BASELINE.txt` correcto, los dos archivos nuevos ausentes, SHA-256 externo correcto y 3/3 entradas de `MANIFEST.sha256` válidas antes de aplicar y en destino
+- Aplicación: los tres archivos quedaron `ubuntu:ubuntu` 0644; `server.js` conserva CRLF y el hash `feb9a797…37b5`; `src/json-limits.test.js` quedó registrado exactamente una vez en `package.json`, JSON válido y sin BOM
+- Backend: `npm run check` correcto; 194/194 pruebas, 0 fallos y esquema Prisma válido (192 anteriores + 2 nuevas)
+- Servicios: `mysic-api` activo y Nginx activo; readiness HTTP 200 `ready`; YouTube HTTP 200 con `ready: true`, `online: true`
+- 7.1 `POST /api/playlists` sin sesión con ~100 kB: HTTP 401
+- 7.2 `POST /api/auth/login` sin sesión con ~100 kB: HTTP 413
+- 7.3 `POST /api/playlists` sin sesión con ~3 MB: HTTP 413 y mensaje `La solicitud es demasiado grande.`
+- 7.4 `GET /api/health`, búsqueda de Ado y comentarios: HTTP 200; health incluyó `Server-Timing`
+- 7.5 rutas personales sin sesión: HTTP 401 en `home`, `library/overview` y `stream/dQw4w9WgXcQ`
+- 7.6 journal posterior del intento final: sin entradas de prioridad warning o superior
+- Reversión intermedia: el primer intento del arnés pasó 194/194 y obtuvo 401/413/413, pero el verificador intentó cargar un cuerpo `.out` como JavaScript y activó una reversión preventiva. Se verificó la restauración 1/1, la ausencia de los archivos nuevos y readiness; el intento final corrigió solo el verificador y terminó correctamente
+
+`DEPLOY_OK` — el límite selectivo quedó activo y los cuerpos excesivos ahora responden 413, no 500.
+
+## 2026-11-19 19:00 UTC (14:00 America/Lima) — perfil completo de canales de YouTube
+
+- Paquete: `mysic-backend-20261119-channel-profile.tar.gz`
+- SHA-256: `84f59a4f6c39f0b16f1e94e4480d2fdb4a3c0ce5acd4f8fdc70df302b1489f17`
+- Alcance: `artist.mjs` y su prueba añaden tipo, suscriptores, avatar, playlists y vídeos al perfil; no se modificaron frontend, `server.js`, `package.json`, `.env`, secretos, datos, dependencias ni Nginx
+- Respaldo: `/srv/mysic/releases/pre-channel-profile-20261119T185910Z`, con ambos archivos, hashes, permisos, 191/191 pruebas previas y journal
+- Base e integridad: 2/2 hashes de `channel-videos` correctos; SHA-256 externo correcto y 2/2 entradas de `MANIFEST.sha256` válidas antes de aplicar y en destino
+- Permisos: ambos archivos quedaron `ubuntu:ubuntu` 0644 con los hashes declarados
+- Backend: `npm run check` correcto; 192/192 pruebas, 0 fallos y esquema Prisma válido
+- Servicios: `mysic-api` activo y Nginx activo; readiness HTTP 200 `ready`; YouTube HTTP 200 con `ready: true`, `online: true`
+- 7.1 Q2000: HTTP 200, `kind: channel`, subtítulo `422 subscribers`, thumbnail presente, 8 `topSongs` con duración y 20 playlists válidas
+- 7.2 primera playlist de Q2000: HTTP 401 sin sesión, no el 200 esperado; no fue condición de reversión en el prompt. Posible mejora: revisar si `/api/youtube/playlist/:id` debe seguir protegido cuando la playlist proviene de un canal público
+- 7.3 Queen: búsqueda HTTP 200 y perfil HTTP 200 con `kind: artist`, dos estantes con álbumes, 5 canciones destacadas, 2 carruseles de playlists y 21 vídeos
+- 7.4 canciones de Q2000: HTTP 200, 302 elementos
+- 7.5 health HTTP 200 con `Server-Timing`; rutas personales sin sesión HTTP 401 en `home`, `library/overview` y `stream/dQw4w9WgXcQ`
+- 7.6 journal posterior: sin entradas de prioridad warning o superior; no apareció el aviso tolerado del parser
+- Reversión: no fue necesaria
+
+`DEPLOY_OK` — el perfil enriquecido quedó activo; la única discrepancia no reversible fue el 401 de la primera playlist pública.
+
+## 2026-11-19 18:58 UTC (13:58 America/Lima) — búsqueda general con resultados planos de YouTube Music
+
+- Paquete: `mysic-backend-20261119-search-flat-results.tar.gz`
+- SHA-256: `bd16a3ac95b6390e39d11b8468c8d2a67b59e8a3d4b5cdb9aec2f512adc3bc81`
+- Alcance: `search.mjs`, `mappers.mjs` y `search.test.mjs`; soporta el formato plano de YouTube Music y versiona la clave `all-v2` sin borrar la caché. No se modificaron frontend, `server.js`, `.env`, secretos, datos, dependencias ni Nginx
+- Respaldo: `/srv/mysic/releases/pre-search-flat-results-20261119T185636Z`, con los tres archivos, hashes, permisos, 189/189 pruebas previas y journal
+- Base e integridad: 3/3 hashes de `BASELINE.txt` correctos; SHA-256 externo correcto y 3/3 entradas de `MANIFEST.sha256` válidas antes de aplicar y en destino
+- Permisos: los tres archivos quedaron `ubuntu:ubuntu` 0644 con los hashes del manifiesto
+- Backend: `npm run check` correcto; 191/191 pruebas, 0 fallos y esquema Prisma válido
+- Servicios: `mysic-api` activo y Nginx activo; readiness HTTP 200 `ready`; YouTube HTTP 200 con `ready: true`, `online: true`
+- 7.1 búsquedas generales HTTP 200: `radiohead ok computer` devolvió 8 canciones, 3 álbumes y 6 artistas; Ado 8/3/6; Queen 7/3/6; las tres incluyeron `top`
+- 7.2 ninguna canción de esas respuestas tuvo `artist` igual a `Song` o `Video`
+- 7.3 filtros de Ado `song`, `artist` y `album`: HTTP 200 con elementos
+- 7.4 sugerencias de Ado: HTTP 200, 6 `texts` y 4 `entities`
+- 7.5 health HTTP 200 con `Server-Timing`; perfil de Q2000 HTTP 200 con 8 `topSongs`
+- 7.6 rutas personales sin sesión: HTTP 401 en `home`, `library/overview` y `stream/dQw4w9WgXcQ`
+- 7.7 journal posterior: sin entradas de prioridad warning o superior
+- Reversión: no fue necesaria
+
+`DEPLOY_OK` — la pestaña Todo vuelve a recibir canciones, artistas y álbumes sin alterar los filtros existentes.
+
+## 2026-11-19 17:50 UTC (12:50 America/Lima) — instalador web 0.1.209 no aplicado por base divergente
+
+- Archivo previsto: `deploy/downloads/Mysic-Setup.exe` (copia idéntica a `Mysic-Setup-0.1.209.exe`), 11.814.742 bytes, SHA-256 `31ed39f12c2b3bdd824e8a62508c0329269af60ff518a0ec9375ae0c1e97f68f`
+- Integridad local y remota temporal: hash y tamaño de la 0.1.209 correctos antes de cualquier intento de sustitución
+- Directorio real: el `location /downloads/` de la configuración activa de Nginx usa `alias /srv/mysic/downloads/`; el directorio existe
+- Base esperada por el prompt: 0.1.15, 10.961.303 bytes y SHA-256 `f8b63926a72f9f5fb4a1bd49348ff8567eda0e0070d03f0894b19462090aaedb`
+- Base real: 11.807.096 bytes y SHA-256 `ebd3f02509da607bf06dfeaf0100ca9649ddfba0a74707b78314118f797f2579`, idéntica al artefacto local de la 0.1.205; propietario `root:root`, modo 0644
+- Acción: detenida en el paso 3 conforme a la orden de no continuar ante una base distinta. No se creó respaldo, no se subió ningún temporal al directorio de descargas, no se sustituyó el archivo y no se modificó Nginx, backend ni frontend
+- Verificaciones 6.1 a 6.3: no ejecutadas porque la discrepancia de base impidió la publicación; `mysic-api` y Nginx permanecieron activos, readiness HTTP 200 `ready`
+
+`DEPLOY_REVERTED` — la 0.1.209 no se publicó: producción ya servía la 0.1.205 y quedó sin cambios.
+
+## 2026-11-19 17:49 UTC (12:49 America/Lima) — vídeos de canales sin música (Q2000)
+
+- Paquete: `mysic-backend-20261119-channel-videos.tar.gz`
+- SHA-256: `13012af0768e3243e3751f8ee28a85bd7e7852692cdce6a88a35a6cf5c9be9de`
+- Alcance: solo `Backend/src/youtube/youtube/artist.mjs` y `artist.test.mjs`; los canales sin catálogo de YouTube Music usan sus vídeos completos. No se modificaron frontend, `server.js`, `package.json`, `.env`, secretos, datos, dependencias ni Nginx
+- Respaldo: `/srv/mysic/releases/pre-channel-videos-20261119T174739Z`, con los dos archivos, hashes, permisos, 187/187 pruebas previas y journal reciente
+- Base e integridad: 2/2 hashes de `BASELINE.txt` correctos; SHA-256 externo correcto y 2/2 entradas de `MANIFEST.sha256` válidas antes de aplicar y en destino
+- Permisos: ambos archivos quedaron `ubuntu:ubuntu` 0644 y con los hashes declarados en el manifiesto
+- Backend: `npm run check` correcto; 189/189 pruebas, 0 fallos y esquema Prisma válido (187 anteriores + 2 nuevas)
+- Servicios: `mysic-api` activo y Nginx activo; readiness HTTP 200 `ready`; YouTube HTTP 200 con `ready: true`, `online: true`
+- 7.1 `GET /api/youtube/artist/UCEUP4M9aU1pBOkMYV_KHQCA`: HTTP 200, exactamente 8 `topSongs`; todos incluyen `id`, `title`, `durationSeconds > 0` y `thumbnail`
+- 7.2 `GET /api/youtube/artist/UCEUP4M9aU1pBOkMYV_KHQCA/songs`: HTTP 200, 302 canciones
+- 7.3 `GET /api/youtube/search?q=ado&type=artist`: HTTP 200; el primer resultado fue Ado y su ficha respondió HTTP 200 con dos estantes, incluidos `Albums` con elementos
+- 7.4 `GET /api/health`: HTTP 200 con `Server-Timing`; `GET /api/youtube/comments/dQw4w9WgXcQ`: HTTP 200
+- 7.5 rutas personales sin sesión: HTTP 401 en `home`, `library/overview` y `stream/dQw4w9WgXcQ`
+- 7.6 journal posterior: sin entradas de prioridad warning o superior
+- Reversión: no fue necesaria
+
+`DEPLOY_OK` — Q2000 quedó activo con 302 vídeos reproducibles como canciones y el comportamiento de Ado permaneció intacto.
+
+## 2026-11-19 17:46 UTC (12:46 America/Lima) — límite JSON de playlists, revertido por respuestas 500
+
+- Paquete: `mysic-backend-20261118-playlist-json-limit.tar.gz`
+- SHA-256: `e677ea8bf5edce21b879acc3bbf2535b5a8c390c8c60120f302f7c3f088fdfee`
+- Alcance intentado: límite JSON de 2 MB solo en `/api/playlists`, conservando 32 kB en el resto; tres archivos del paquete y un registro en `Backend/package.json`. No se tocaron frontend, `.env`, secretos, datos, dependencias, Nginx ni `authPaths.js`
+- Respaldo: `/srv/mysic/releases/pre-playlist-json-limit-20261119T174449Z`, con `server.js`, `package.json`, hashes, permisos, 187/187 pruebas previas y journal
+- Base e integridad: 1/1 hash de `BASELINE.txt` correcto; los dos archivos nuevos estaban ausentes; SHA-256 externo correcto y 3/3 entradas de `MANIFEST.sha256` válidas antes de aplicar y en destino
+- Aplicación temporal: archivos `ubuntu:ubuntu` 0644; `server.js` conservó el hash CRLF del manifiesto; `src/json-limits.test.js` quedó registrado exactamente una vez; `package.json` válido y sin BOM
+- Backend con el paquete: `npm run check` correcto, 188/188 pruebas, 0 fallos y esquema Prisma válido
+- Servicios con el paquete: `mysic-api` activo, Nginx activo, readiness HTTP 200 `ready` y YouTube HTTP 200 con `ready: true`, `online: true`
+- 7.1 `POST /api/playlists` sin sesión con ~100 kB: HTTP 401, correcto
+- 7.2 `POST /api/auth/login` sin sesión con ~100 kB: HTTP 500, debía ser 413. El journal muestra `PayloadTooLargeError` con límite 32.768 bytes, pero el manejador global lo convirtió en 500
+- 7.3 `POST /api/playlists` sin sesión con ~3 MB: HTTP 500, debía ser 413. El journal muestra `PayloadTooLargeError` con límite 2.097.152 bytes, también convertido en 500
+- 7.4 a 7.6 no se ejecutaron con el paquete porque el fallo de 7.2 activó la reversión inmediata
+- Reversión: `server.js` y `package.json` restaurados desde el respaldo; eliminados `json-limits.js` y `json-limits.test.js`; 1/1 hash de `BASELINE.txt` verificado; `mysic-api` reiniciado; readiness HTTP 200 `ready` y YouTube `ready: true`, `online: true`
+- Estado final: el límite selectivo no está activo; la base anterior quedó intacta. La causa es que las pruebas del paquete validan la aceptación/rechazo del parser, pero no el código HTTP que entrega el manejador global de errores
+
+`DEPLOY_REVERTED` — el paquete fue retirado porque los cuerpos excesivos devolvían HTTP 500 en vez de 413.
+
 ## 2026-11-18 19:53 UTC (14:53 America/Lima) — playlists de YouTube, errores sin caché y Server-Timing (v2)
 
 - Paquete: `mysic-backend-20261118-playlist-save-error-cache-v2.tar.gz`

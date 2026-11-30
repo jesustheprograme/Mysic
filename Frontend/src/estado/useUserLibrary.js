@@ -4,6 +4,8 @@ import { favoritesApi, playlistsApi } from '../lib/api.js'
 import { persistedCache } from '../lib/persistedCache.js'
 import { readStorage, writeStorage } from '../lib/storage.js'
 import { playlistHasTrack, setPlaylistTrack } from '../features/playlists/playlistTracks.js'
+import { api as youtubeApi } from '../features/youtube/lib/api.js'
+import { createPlaylistMirror } from '../features/youtube/playlistMirror.js'
 
 export default function useUserLibrary({ libraryLoading, librarySongs, user }) {
   const [selectedSongId, setSelectedSongIdState] = useState(null)
@@ -160,6 +162,23 @@ export default function useUserLibrary({ libraryLoading, librarySongs, user }) {
     setPlaylists((current) => current.map((playlist) => playlist.id === savedPlaylist.id ? savedPlaylist : playlist))
   }
 
+  // Espejo en la cuenta de YouTube Music (por detrás: Mysic va siempre primero). Ver features/youtube/playlistMirror.js.
+  const mirrorRef = useRef(null)
+  if (!mirrorRef.current) {
+    mirrorRef.current = createPlaylistMirror({
+      api: youtubeApi,
+      link: async (playlistId, youtubePlaylistId) => {
+        replacePlaylistRef.current?.(await playlistsApi.update(playlistId, { youtubePlaylistId }))
+      },
+      report: (message) => reportMirrorRef.current?.(message),
+    })
+  }
+  const mirror = mirrorRef.current
+  const replacePlaylistRef = useRef(null)
+  replacePlaylistRef.current = replacePlaylist
+  const reportMirrorRef = useRef(null)
+  reportMirrorRef.current = (message) => setPlaylistsError(message)
+
   async function createPlaylist(details) {
     try {
       const playlist = await playlistsApi.create({
@@ -175,6 +194,7 @@ export default function useUserLibrary({ libraryLoading, librarySongs, user }) {
       })
       setPlaylists((current) => [playlist, ...current])
       setPlaylistsError('')
+      void mirror.create(playlist)
       return playlist.id
     } catch (error) {
       setPlaylistsError(error.message || 'No se pudo crear la playlist.')
@@ -184,9 +204,11 @@ export default function useUserLibrary({ libraryLoading, librarySongs, user }) {
 
   async function updatePlaylist(playlistId, changes) {
     try {
+      const previous = playlists.find((item) => item.id === playlistId)
       const playlist = await playlistsApi.update(playlistId, changes)
       replacePlaylist(playlist)
       setPlaylistsError('')
+      if (previous) void mirror.rename({ ...previous, ...playlist }, changes)
       return true
     } catch (error) {
       setPlaylistsError(error.message || 'No se pudo actualizar la playlist.')
@@ -196,8 +218,10 @@ export default function useUserLibrary({ libraryLoading, librarySongs, user }) {
 
   async function deletePlaylist(playlistId) {
     try {
+      const doomed = playlists.find((item) => item.id === playlistId)
       await playlistsApi.remove(playlistId)
       setPlaylists((current) => current.filter((playlist) => playlist.id !== playlistId))
+      if (doomed) void mirror.remove(doomed)
       setPlaylistsError('')
       return true
     } catch (error) {
@@ -211,6 +235,7 @@ export default function useUserLibrary({ libraryLoading, librarySongs, user }) {
     if (!playlist) return false
     if (playlistHasTrack(playlist, song) === included) return true
     const tracks = setPlaylistTrack(playlist, song, included)
+    void mirror.setTrack(playlist, song, included)
     return updatePlaylist(playlistId, { tracks })
   }
 

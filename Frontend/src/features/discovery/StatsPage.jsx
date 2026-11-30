@@ -11,6 +11,10 @@ import './stats-page.css'
 // de los resúmenes de escuchas (features/stats). Se recalcula al abrir, al cambiar de periodo y con cada escucha.
 
 let lastRange = 'month' // como Limusic: el periodo elegido se recuerda durante la sesión
+// Últimos números calculados por usuario y periodo: al volver a la sección se pintan al instante y se recalculan detrás
+// (como Limusic, que mantiene lo anterior; aquí además sobrevive a salir de la sección).
+const lastStats = new Map()
+const statsKey = (owner, range) => `${owner}|${range}`
 const artistPhotos = new Map() // id → URL de su foto (se piden como mucho 8 por visita y se recuerdan)
 
 const plural = (count, one, many) => `${count.toLocaleString('es-ES')} ${count === 1 ? one : many}`
@@ -23,7 +27,10 @@ const hourLabel = (hour) => `${String(hour).padStart(2, '0')}:00`
 
 function useListeningStats(range) {
   // Mientras carga otro periodo se siguen viendo los números anteriores (sin parpadeo ni esqueleto).
-  const [state, setState] = useState({ status: 'loading', stats: null })
+  const [state, setState] = useState(() => {
+    const cached = lastStats.get(statsKey(playHistoryOwner(), range))
+    return cached ? { status: 'ready', stats: cached } : { status: 'loading', stats: null }
+  })
   const [reload, setReload] = useState(0)
   // Abierta mientras suena algo: se recalcula con cada escucha nueva o actualizada (como mucho una vez cada 30 s).
   // Lee resúmenes precalculados: milisegundos aunque haya años de historial.
@@ -34,6 +41,7 @@ function useListeningStats(range) {
     ;(async () => {
       await importLegacy(owner, readPlayHistory()).catch(() => 0)
       const stats = await loadStats(owner, range)
+      lastStats.set(statsKey(owner, range), stats)
       if (!cancelled) setState({ status: 'ready', stats })
     })().catch(() => { if (!cancelled) setState((current) => ({ ...current, status: current.stats ? 'ready' : 'error' })) })
     return () => { cancelled = true }

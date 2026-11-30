@@ -51,7 +51,7 @@ function SavedButton({ collection, collectionIsSaved, onToggleCollectionFavorite
   )
 }
 
-function CollectionControls({ canDownload, collection, collectionIsPlaying, collectionIsSaved, hasSongs, onDelete, onDownloadCollection, onEdit, onShare, onShuffle, onToggleCollectionFavorite, onTogglePinned, onTogglePlayback }) {
+function CollectionControls({ canDownload, collection, collectionIsPlaying, collectionIsSaved, extras, hasSongs, onDelete, onDownloadCollection, onEdit, onShare, onShuffle, onToggleCollectionFavorite, onTogglePinned, onTogglePlayback }) {
   const playbackLabel = collectionIsPlaying ? 'Pausar' : 'Reproducir'
   const PlaybackIcon = collectionIsPlaying ? Pause : Play
   return (
@@ -75,12 +75,13 @@ function CollectionControls({ canDownload, collection, collectionIsPlaying, coll
           {onDelete && <DropdownMenuItem className="collection-detail__menu-item collection-detail__menu-item--danger" onSelect={onDelete}><Trash2 aria-hidden="true" /><span>Eliminar playlist</span></DropdownMenuItem>}
         </DropdownMenuContent>
       </DropdownMenu>
+      {extras}
     </div>
   )
 }
 
 export default function CollectionSummary({
-  canDownload, collection, collectionIsPlaying, collectionIsSaved, onDelete, onDownloadCollection, onEdit,
+  canDownload, collection, collectionIsPlaying, collectionIsSaved, extras, onDelete, onDownloadCollection, onEdit,
   onShare, onShuffle, onToggleCollectionFavorite, onTogglePinned, onTogglePlayback, showsTrackArtwork, songs,
 }) {
   const totalSeconds = songs.reduce((total, song) => total + song.durationSeconds, 0)
@@ -88,10 +89,10 @@ export default function CollectionSummary({
   return (
     <header className="collection-detail__summary">
       {collection.artwork
-        ? <img className="collection-detail__artwork" src={collection.artwork} alt="" />
+        ? <img className="collection-detail__artwork" src={collection.artwork} alt="" fetchPriority="high" decoding="async" />
         : <div className="collection-detail__artwork collection-detail__artwork--empty" aria-hidden="true" />}
       <CollectionIdentity collection={collection} showsTrackArtwork={showsTrackArtwork} songCount={songs.length} totalSeconds={totalSeconds} />
-      <CollectionControls canDownload={canDownload} collection={collection} collectionIsPlaying={collectionIsPlaying} collectionIsSaved={collectionIsSaved} hasSongs={songs.length > 0} onDelete={onDelete} onDownloadCollection={onDownloadCollection} onEdit={onEdit} onShare={onShare} onShuffle={onShuffle} onToggleCollectionFavorite={onToggleCollectionFavorite} onTogglePinned={onTogglePinned} onTogglePlayback={onTogglePlayback} />
+      <CollectionControls canDownload={canDownload} collection={collection} collectionIsPlaying={collectionIsPlaying} collectionIsSaved={collectionIsSaved} extras={extras} hasSongs={songs.length > 0} onDelete={onDelete} onDownloadCollection={onDownloadCollection} onEdit={onEdit} onShare={onShare} onShuffle={onShuffle} onToggleCollectionFavorite={onToggleCollectionFavorite} onTogglePinned={onTogglePinned} onTogglePlayback={onTogglePlayback} />
       {showsTrackArtwork && collection.description && <p className="collection-detail__description">{collection.description}</p>}
     </header>
   )

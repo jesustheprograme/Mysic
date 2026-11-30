@@ -69,7 +69,7 @@ function Matching({ state }) {
         <ul className="si__recent" aria-label="Últimas canciones">
           {state.recent.map((row, index) => (
             <li key={`${row.title}-${index}`}>
-              {row.thumbnail ? <img src={sizedImage(row.thumbnail, 40)} alt="" width="40" height="40" decoding="async" /> : <span className="si__thumb-empty" aria-hidden="true" />}
+              {row.thumbnail ? <img src={sizedImage(row.thumbnail, 40)} alt="" width="40" height="40" loading="lazy" decoding="async" /> : <span className="si__thumb-empty" aria-hidden="true" />}
               <span className="si__recent-copy"><strong>{row.title}</strong><small>{row.artists}</small></span>
               <TierIcon tier={row.tier} />
             </li>

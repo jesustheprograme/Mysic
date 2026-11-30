@@ -1,7 +1,7 @@
 import { getYoutube } from './client.mjs';
 import { config } from '../config.mjs';
 import { createAsyncTtlCache } from '../utils/asyncCache.mjs';
-import { getExtendedLibrary, invalidateExtendedLibrary } from './library.mjs';
+import { continuationToken, getExtendedLibrary, invalidateExtendedLibrary, parseLibraryPage } from './library.mjs';
 import { mapAlbumItem, mapArtistItem, mapSong, pickThumbnail, plainText } from './mappers.mjs';
 
 const albumCache = createAsyncTtlCache({ ttlMs: 6 * 60 * 60 * 1000, maxSize: config.requestCacheMax });
@@ -205,12 +205,46 @@ export function mapLibraryPlaylists(page) {
   return playlists;
 }
 
-/** Una página de playlists. Sin `previous` es la primera; `next` es la página actual si aún tiene continuación. */
+const PLAYLISTS_BROWSE = { browseId: 'FEmusic_liked_playlists', client: 'YTMUSIC' };
+
+/**
+ * Una página de playlists leída EN BRUTO, con el mismo método que álbumes, artistas y suscripciones (library.mjs):
+ * el token de continuación se busca en la respuesta sin interpretar y vale en los dos formatos de YouTube
+ * (`continuationCommand` y `nextContinuationData`). `state` es lo que `next` devolvió antes ({ raw, token, seen }).
+ */
+async function rawPlaylistsPage(youtube, state) {
+  const payload = state ? { continuation: state.token, client: 'YTMUSIC' } : PLAYLISTS_BROWSE;
+  const page = await youtube.actions.execute('/browse', payload);
+  if (page?.success === false) throw new Error(`YouTube Music respondió HTTP ${page.status_code ?? 'desconocido'}`);
+  const items = parseLibraryPage(page, 'playlist');
+  const token = continuationToken(page);
+  const seen = state?.seen ?? new Set();
+  // Una página vacía o un token repetido cortan la cadena (YouTube puede devolver el mismo token en bucle).
+  return { items, next: items.length && token && !seen.has(token) ? { raw: true, token, seen: new Set([...seen, token]) } : null };
+}
+
+/**
+ * Una página de playlists. Sin `previous` es la primera; `next` es lo que hay que pasar para pedir la siguiente.
+ *
+ * La primera página se interpreta y su continuación es un nodo `ContinuationItem`. Si YouTube la entrega en otro formato,
+ * ese nodo no existe y antes la lista se quedaba en la primera página (24 playlists) declarando que no había más. Ahora,
+ * sin nodo, se busca el token en bruto y las páginas siguientes se leen en bruto. Si ese respaldo falla, queda la primera
+ * página tal cual (nunca peor que antes).
+ */
 export async function libraryPlaylistsPage(youtube, previous) {
+  if (previous?.raw) return rawPlaylistsPage(youtube, previous);
   const page = previous
     ? await continuationItem(previous).endpoint.call(youtube.actions, { client: 'YTMUSIC', parse: true })
-    : await youtube.actions.execute('/browse', { browseId: 'FEmusic_liked_playlists', client: 'YTMUSIC', parse: true });
-  return { items: mapLibraryPlaylists(page), next: continuationItem(page)?.endpoint ? page : null };
+    : await youtube.actions.execute('/browse', { ...PLAYLISTS_BROWSE, parse: true });
+  const items = mapLibraryPlaylists(page);
+  if (continuationItem(page)?.endpoint) return { items, next: page };
+  if (previous) return { items, next: null };
+  try {
+    return { items, next: (await rawPlaylistsPage(youtube, null)).next };
+  } catch (error) {
+    console.warn(`No se pudo buscar más playlists en bruto: ${error.message}`);
+    return { items, next: null };
+  }
 }
 
 /** Una página de canciones con Me gusta (lista LM). Mismo contrato que libraryPlaylistsPage. */
@@ -226,25 +260,23 @@ export async function likedSongsPage(youtube, previous) {
 
 export async function collectLibraryPlaylists(youtube) {
   const playlists = new Map();
-  let page = await youtube.actions.execute('/browse', {
-    browseId: 'FEmusic_liked_playlists',
-    client: 'YTMUSIC',
-    parse: true,
-  });
+  let state = null;
 
-  for (let pageNumber = 0; page && pageNumber < MAX_LIBRARY_PAGES; pageNumber += 1) {
-    for (const playlist of mapLibraryPlaylists(page)) {
-      if (!playlists.has(playlist.id)) playlists.set(playlist.id, playlist);
-    }
-
-    const continuation = continuationItem(page);
-    if (!continuation?.endpoint) break;
+  for (let pageNumber = 0; pageNumber < MAX_LIBRARY_PAGES; pageNumber += 1) {
+    let result;
     try {
-      page = await continuation.endpoint.call(youtube.actions, { client: 'YTMUSIC', parse: true });
+      result = await libraryPlaylistsPage(youtube, state);
     } catch (error) {
+      // Un fallo en la primera página es un error de verdad; ampliar es opcional y deja lo ya recogido.
+      if (!pageNumber) throw error;
       console.warn(`No se pudo ampliar la biblioteca de playlists: ${error.message}`);
       break;
     }
+    for (const playlist of result.items) {
+      if (!playlists.has(playlist.id)) playlists.set(playlist.id, playlist);
+    }
+    if (!result.next) break;
+    state = result.next;
   }
   return [...playlists.values()];
 }

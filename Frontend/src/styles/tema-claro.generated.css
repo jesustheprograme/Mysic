@@ -104,6 +104,9 @@
         border-bottom: 1px solid oklch(0 0 0 / 0.1);
         color: var(--m-text-dim)
     }
+    :root[data-theme='light'] .music-app--sidebar-collapsed {
+        --sidebar-width: 64px
+    }
 }
 :root[data-theme='light'] .heart-container {
     --heart-color: #4bd27b;
@@ -201,6 +204,9 @@
 :root[data-theme='light'] .titlebar__menu-item:hover {
     background: rgb(0 0 0 / 0.07)
 }
+:root[data-theme='light'] .titlebar__menu-update small {
+    color: rgb(108 116 114)
+}
 :root[data-theme='light'] .titlebar__menu-separator {
     background: rgb(0 0 0 / 0.1)
 }
@@ -225,6 +231,58 @@
 }
 :root[data-theme='light'] .titlebar__user-trigger:focus-visible, :root[data-theme='light'] .titlebar__control:focus-visible, :root[data-theme='light'] .titlebar__menu-item:focus-visible {
     outline: 2px solid #8b7cf6
+}
+:root[data-theme='light'] .music-app .artist-songs-page {
+    --as-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --as-inset: 24px;
+    background: transparent
+}
+:root[data-theme='light'] .music-app .home-page.artist-videos-page .home-shelf-card__badge {
+    background: rgb(255 255 255 / 0.72)
+}
+:root[data-theme='light'] .music-app .artist-songs-album__titles small {
+    color: var(--m-text-dim, rgb(96 103 101))
+}
+:root[data-theme='light'] .music-app .artist-songs-album li {
+    background: transparent
+}
+:root[data-theme='light'] .music-app .artist-songs-album li:hover {
+    background: oklch(0 0 0 / 0.06)
+}
+:root[data-theme='light'] .music-app .artist-songs-album li.is-active {
+    background: color-mix(in srgb, var(--btn-accent, var(--m-accent, #c026d3)) 18%, transparent)
+}
+:root[data-theme='light'] .music-app .artist-songs-album li > button {
+    color: var(--m-text, rgb(6 8 7))
+}
+:root[data-theme='light'] .music-app .artist-songs-album li > button svg {
+    color: var(--m-text-dim, rgb(96 103 101))
+}
+:root[data-theme='light'] .music-app .artist-songs-album li:hover > button svg {
+    color: rgb(0 0 0)
+}
+:root[data-theme='light'] .music-app .artist-songs-album li > small {
+    color: var(--m-text-dim, rgb(96 103 101))
+}
+:root[data-theme='light'] .music-app .artist-songs-page__empty {
+    color: var(--m-text-dim, rgb(96 103 101))
+}
+:root[data-theme='light'] .music-app .artist-songs-album__list {
+    --as-fade: 0px
+}
+:root[data-theme='light'] .music-app .artist-songs-album__list--collapsed {
+    --as-fade: 36px
+}
+:root[data-theme='light'] .music-app .artist-songs-album__toggle {
+    color: var(--m-text-dim, rgb(96 103 101));
+    background: oklch(0 0 0 / 0.06)
+}
+:root[data-theme='light'] .music-app .artist-songs-album__toggle:hover {
+    color: rgb(0 0 0);
+    background: oklch(0 0 0 / 0.14)
+}
+:root[data-theme='light'] .music-app .collection-detail__back:focus-visible, :root[data-theme='light'] .music-app .artist-songs-album li > button:focus-visible, :root[data-theme='light'] .music-app .artist-songs-album__header button:focus-visible, :root[data-theme='light'] .music-app .artist-songs-album__toggle:focus-visible {
+    outline: 2px solid var(--btn-accent, var(--m-accent, #c026d3))
 }
 :root[data-theme='light'] .collection-detail .collection-detail__tracks .collection-detail__table-head--table {
     border-bottom: 1px solid oklch(0 0 0 / 0.08);
@@ -333,20 +391,11 @@
 :root[data-theme='light'] .artist-card__open {
     color: inherit
 }
-:root[data-theme='light'] .artist-card__shade {
-    background: linear-gradient(
-    to top,
-    color-mix(in srgb, var(--artist-tint) 55%, rgb(255 255 255)) 0%,
-    color-mix(in srgb, var(--artist-tint) 52%, rgb(255 255 255) 48%) 24%,
-    color-mix(in srgb, var(--artist-tint) 40%, transparent) 46%,
-    transparent 68%
-  )
-}
 :root[data-theme='light'] .artist-card__copy strong {
     color: rgb(0 0 0)
 }
 :root[data-theme='light'] .artist-card__copy small {
-    color: rgb(0 0 0 / 0.78)
+    color: rgb(0 0 0 / 0.85)
 }
 :root[data-theme='light'] .stats-page__card {
     background: rgb(0 0 0 / 0.05)
@@ -1496,6 +1545,88 @@
     rgb(198 206 203) 100%
   )
 }
+:root[data-theme='light'] .playlist-suggestions {
+    --sg-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --sg-ease-in: cubic-bezier(0.4, 0, 1, 1);
+    --sg-quick: 140ms;
+    --sg-standard: 220ms;
+    --sg-slow: 260ms;
+    --sg-leave: 300ms;
+    --sg-accent: var(--btn-accent, var(--m-accent, #c026d3));
+    color: rgb(1 2 1)
+}
+:root[data-theme='light'] .playlist-suggestions__trigger {
+    border: 1px solid oklch(0 0 0 / 0.22);
+    color: rgb(1 2 1);
+    background: rgb(255 255 255 / 0.25)
+}
+:root[data-theme='light'] .playlist-suggestions__trigger:hover, :root[data-theme='light'] .playlist-suggestions[data-open='true'] .playlist-suggestions__trigger {
+    border-color: oklch(0 0 0 / 0.4);
+    background: rgb(255 255 255 / 0.4)
+}
+:root[data-theme='light'] .playlist-suggestions__chevron {
+    color: oklch(0 0 0 / 0.55)
+}
+:root[data-theme='light'] .playlist-suggestions__body {
+    border: 1px solid oklch(0 0 0 / 0.22);
+    background: rgb(251 251 251)
+}
+:root[data-theme='light'] .playlist-suggestions__head {
+    color: oklch(0 0 0 / 0.5)
+}
+:root[data-theme='light'] .playlist-suggestions__refresh {
+    color: oklch(0 0 0 / 0.65)
+}
+:root[data-theme='light'] .playlist-suggestions__refresh:hover:not(:disabled) {
+    color: rgb(0 0 0);
+    background: oklch(0 0 0 / 0.1)
+}
+:root[data-theme='light'] .playlist-suggestions__row-inner:hover {
+    background: oklch(0 0 0 / 0.06)
+}
+:root[data-theme='light'] .playlist-suggestions__play {
+    color: inherit
+}
+:root[data-theme='light'] .playlist-suggestions__play img, :root[data-theme='light'] .playlist-suggestions__art-empty {
+    background: oklch(0 0 0 / 0.08)
+}
+:root[data-theme='light'] .playlist-suggestions__copy small {
+    color: oklch(0 0 0 / 0.55)
+}
+:root[data-theme='light'] .playlist-suggestions__duration {
+    color: oklch(0 0 0 / 0.55)
+}
+:root[data-theme='light'] .playlist-suggestions__add {
+    border: 1px solid oklch(0 0 0 / 0.18);
+    color: rgb(1 2 1);
+    background: transparent
+}
+:root[data-theme='light'] .playlist-suggestions__add:hover:not(:disabled), :root[data-theme='light'] .playlist-suggestions__add:focus-visible {
+    border-color: color-mix(in srgb, var(--sg-accent) 70%, transparent);
+    background: color-mix(in srgb, var(--sg-accent) 16%, transparent)
+}
+:root[data-theme='light'] .playlist-suggestions__add--done {
+    border-color: transparent;
+    color: rgb(0 0 0);
+    background: var(--sg-accent)
+}
+:root[data-theme='light'] .playlist-suggestions__add--failed {
+    border-color: oklch(0.68 0.2 25);
+    color: oklch(0.82 0.12 25);
+    background: oklch(0.68 0.2 25 / 0.14)
+}
+:root[data-theme='light'] .playlist-suggestions button:focus-visible {
+    outline: 2px solid var(--sg-accent)
+}
+:root[data-theme='light'] .playlist-suggestions__skeleton i, :root[data-theme='light'] .playlist-suggestions__skeleton b {
+    background: linear-gradient(100deg, oklch(0 0 0 / 0.06) 30%, oklch(0 0 0 / 0.13) 50%, oklch(0 0 0 / 0.06) 70%) 0 0 / 220% 100%
+}
+:root[data-theme='light'] .playlist-suggestions__status {
+    color: oklch(0 0 0 / 0.6)
+}
+:root[data-theme='light'] .playlist-suggestions__add {
+    border-color: oklch(0 0 0 / 0.16)
+}
 :root[data-theme='light'] .shortcuts-backdrop {
     background: rgb(255 255 255 / 0.6)
 }
@@ -1522,6 +1653,48 @@
 }
 :root[data-theme='light'] .shortcuts button:focus-visible {
     outline: 2px solid rgb(7 8 6)
+}
+:root[data-theme='light'] .update-banner {
+    border: 1px solid rgb(0 0 0 / 0.14);
+    background: rgb(241 245 244);
+    color: rgb(7 8 6)
+}
+:root[data-theme='light'] .update-banner--error {
+    border-color: rgb(255 138 122 / 0.45)
+}
+:root[data-theme='light'] .update-banner__detail {
+    color: rgb(93 101 98)
+}
+:root[data-theme='light'] .update-banner__primary, :root[data-theme='light'] .update-banner__ghost, :root[data-theme='light'] .update-banner__close {
+    border: 0
+}
+:root[data-theme='light'] .update-banner__primary {
+    background: #8b7cf6;
+    color: rgb(244 247 246)
+}
+:root[data-theme='light'] .update-banner__primary:hover {
+    background: #a094f8
+}
+:root[data-theme='light'] .update-banner__ghost {
+    background: transparent;
+    color: rgb(39 43 40)
+}
+:root[data-theme='light'] .update-banner__close {
+    background: transparent;
+    color: rgb(108 116 114)
+}
+:root[data-theme='light'] .update-banner__ghost:hover, :root[data-theme='light'] .update-banner__close:hover {
+    background: rgb(0 0 0 / 0.08);
+    color: rgb(0 0 0)
+}
+:root[data-theme='light'] .update-banner__primary:focus-visible, :root[data-theme='light'] .update-banner__ghost:focus-visible, :root[data-theme='light'] .update-banner__close:focus-visible {
+    outline: 2px solid #8b7cf6
+}
+:root[data-theme='light'] .update-banner__bar {
+    background: rgb(0 0 0 / 0.12)
+}
+:root[data-theme='light'] .update-banner__bar > span {
+    background: #8b7cf6
 }
 :root[data-theme='light'] .cs-card {
     border: 1px solid oklch(0 0 0 / 0.08);
@@ -2015,12 +2188,12 @@
     background: var(--m-accent, #ff6542)
 }
 :root[data-theme='light'] .song-more {
-    color: rgb(21 24 23);
+    color: var(--m-text-dim, rgb(96 104 100));
     background: transparent
 }
 :root[data-theme='light'] .song-more:hover, :root[data-theme='light'] .song-more:focus-visible, :root[data-theme='light'] .song-more[aria-expanded='true'] {
     color: rgb(0 0 0);
-    background: color-mix(in srgb, var(--m-accent, #ff6542) 30%, transparent)
+    background: oklch(0 0 0 / 0.1)
 }
 :root[data-theme='light'] .overlay-scrollbar {
     background: rgb(0 0 0 / 0.13)
@@ -5194,8 +5367,11 @@
 :root[data-theme='light'] .player-dock__queue-item:hover, :root[data-theme='light'] .player-dock__queue-item--active {
     color: rgb(1 1 1)
 }
-:root[data-theme='light'] .player-dock__queue-item:hover {
+:root[data-theme='light'] .player-dock__queue-item:hover, :root[data-theme='light'] .player-dock__queue-row:hover > .player-dock__queue-item {
     background: rgb(0 0 0 / 0.035)
+}
+:root[data-theme='light'] .player-dock__queue-row:hover > .player-dock__queue-item {
+    color: rgb(1 1 1)
 }
 :root[data-theme='light'] .player-dock__queue-item strong {
     color: inherit
@@ -5307,6 +5483,15 @@
     background: none;
     text-decoration: underline
 }
+:root[data-theme='light'] .music-app .yt-hub .yt-edit-home.yt-edit-home {
+    border: 0;
+    color: inherit;
+    background: color-mix(in srgb, currentColor 10%, transparent)
+}
+:root[data-theme='light'] .music-app .yt-hub .yt-edit-home.yt-edit-home:hover, :root[data-theme='light'] .music-app .yt-hub .yt-edit-home.yt-edit-home:focus-visible, :root[data-theme='light'] .music-app .yt-hub .yt-edit-home.yt-edit-home[aria-expanded='true'] {
+    color: inherit;
+    background: color-mix(in srgb, currentColor 18%, transparent)
+}
 :root[data-theme='light'] .music-app .artist-songs-page {
     background: transparent
 }
@@ -5336,6 +5521,12 @@
 }
 :root[data-theme='light'] .music-app .artist-songs-album li > small {
     color: var(--m-text-dim)
+}
+:root[data-theme='light'] .music-app[data-song-accent] {
+    --m-accent: oklch(from var(--song-accent) clamp(0.56, l, 0.72) clamp(0.11, c, 0.2) h)
+}
+:root[data-theme='light'] .music-app[data-song-accent] .music-app__content:has(.collection-detail) {
+    --m-accent: var(--coral, #ff6542)
 }
 :root[data-theme='light'] .music-app .music-app__content {
     background-image: radial-gradient(120% 75% at 22% 0%, color-mix(in srgb, var(--ambient-accent) 34%, transparent), transparent 70%)
@@ -5379,4 +5570,8 @@
     :root[data-theme='light'] .music-app .artist-profile__content {
         background: none
     }
+}
+:root[data-theme='light'] {
+    --mv-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --mv-ease-in: cubic-bezier(0.4, 0, 1, 1)
 }

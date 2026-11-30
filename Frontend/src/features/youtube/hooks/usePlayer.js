@@ -6,7 +6,7 @@ import { directAudioAvailable, directAudioUrl, forgetDirect, initDirectAudio, is
 import { readStorage, writeStorage } from '../lib/storage.js';
 // La cola, el respaldo de stream y el ciclo de vida del iframe son integraciones propias de Mysic.
 import { insertIntoQueue } from '../queueOps.js';
-import { HOVER_WARM_DELAY_MS, clampSeek, engineReleaseDelay, isCurrentStreamSource, isSupersededPlay, resumePosition, shouldCreateEngine, shouldUseDirectAudio } from '../playerEngine.js';
+import { HOVER_WARM_DELAY_MS, STALL_RELOAD_MS, clampSeek, engineReleaseDelay, isCurrentStreamSource, isSameSong, isStaleAfterPause, isSupersededPlay, resumePosition, shouldCreateEngine, shouldUseDirectAudio, stallAction } from '../playerEngine.js';
 import { perfMark } from '../perfMarks.js';
 import { fadeGain, pauseFadeGain } from '../fadeModel.js';
 
@@ -64,6 +64,12 @@ export function usePlayer({ isDownloaded, enabled = true, onQueueEnd, onQueueSta
   // Lo mismo para <audio>: una canción restaurada en pausa no pide su stream hasta el primer play o salto.
   const [audioArmed, setAudioArmed] = useState(() => !restoredSong?.id);
   const hoverWarmRef = useRef(0);
+  // Recarga la fuente de <audio> de la canción actual (misma canción): volver a elegirla, reanudar tras una pausa
+  // larga o una carga que no termina. Sin esto el efecto de <audio> (que depende del id) no se repite y el indicador
+  // de carga se quedaba girando sin que sonara nada.
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const pausedAtRef = useRef(0);
+  const stallRetriesRef = useRef(0);
   // Posición pedida sin motor (o guardada al liberarlo); se aplica al crearlo.
   const pendingStartRef = useRef(0);
   const audioRef = useRef(null);
@@ -183,12 +189,17 @@ export function usePlayer({ isDownloaded, enabled = true, onQueueEnd, onQueueSta
   const playFrom = useCallback((list, index) => {
     if (!list || index < 0 || index >= list.length) return;
     perfMark('playback-intent', { id: list[index]?.id });
+    // Volver a elegir la canción que ya está cargada: el id no cambia, así que los efectos que cargan el audio no se
+    // repiten. Se reinicia a mano desde el principio (sonando, en pausa, o con la carga atascada).
+    const sameSong = isSameSong(videoIdRef.current, list[index].id);
     cancelPauseFade();
     clearTimeout(hoverWarmRef.current);
     warmNow(list[index]);
     if (list[index + 1]) warmNow(list[index + 1]);
     restoringPausedSongRef.current = false;
     pendingStartRef.current = 0;
+    stallRetriesRef.current = 0;
+    pausedAtRef.current = 0;
     setEngineArmed(true);
     setAudioArmed(true);
     setPlayerError('');
@@ -197,7 +208,30 @@ export function usePlayer({ isDownloaded, enabled = true, onQueueEnd, onQueueSta
     setCurrentTime(0);
     setDuration(list[index].durationSeconds || 0);
     setIsBuffering(true);
+    if (sameSong) {
+      if (usesAudioRef.current) {
+        if (directRef.current) forgetDirect(list[index].id);
+        setReloadNonce((nonce) => nonce + 1);
+      } else if (youtubeRef.current?.seekTo) {
+        youtubeRef.current.seekTo(0, true);
+        youtubeRef.current.playVideo?.();
+        // El iframe ya está cargado: no hay carga que esperar (y si ya sonaba, no emite un estado nuevo que apague el indicador).
+        setIsBuffering(false);
+      }
+    }
   }, [warmNow, cancelPauseFade]);
+
+  // Vuelve a pedir la fuente de <audio> de la canción actual y sigue por donde iba.
+  const reloadFromCurrent = useCallback(() => {
+    const id = videoIdRef.current;
+    if (!id) return;
+    const audio = audioRef.current;
+    if (directRef.current) forgetDirect(id);
+    pendingStartRef.current = resumePosition(audio?.currentTime, audio?.duration);
+    setPlayerError('');
+    setIsBuffering(true);
+    setReloadNonce((nonce) => nonce + 1);
+  }, []);
 
   // Primera intención de reproducir la canción actual sin motor: lo crea (con autoplay).
   const wakeEngine = useCallback(() => {
@@ -265,7 +299,14 @@ export function usePlayer({ isDownloaded, enabled = true, onQueueEnd, onQueueSta
         // Reanudar no tiene fundido: el volumen completo se pone antes de que suene.
         appliedGainRef.current = -1;
         applyFadeRef.current();
-        audio.play().catch(() => setPlayerError('No se pudo iniciar la reproducción.'));
+        if (isStaleAfterPause(pausedAtRef.current)) {
+          // Tras un rato en pausa la URL resuelta pudo caducar (play() se quedaba esperando sin error): se pide de nuevo.
+          reloadFromCurrent();
+          return;
+        }
+        // Si no suena enseguida, el indicador de carga lo vigila el temporizador de abajo (no gira para siempre).
+        setIsBuffering(true);
+        audio.play().catch(() => { setIsBuffering(false); setPlayerError('No se pudo iniciar la reproducción.'); });
       } else startPauseFade(() => audio.pause());
       return;
     }
@@ -282,7 +323,25 @@ export function usePlayer({ isDownloaded, enabled = true, onQueueEnd, onQueueSta
       applyFadeRef.current();
       player.playVideo();
     }
-  }, [audioArmed, cancelPauseFade, currentSong, startPauseFade, usesAudio, wakeEngine]);
+  }, [audioArmed, cancelPauseFade, currentSong, reloadFromCurrent, startPauseFade, usesAudio, wakeEngine]);
+
+  // Una pista que lleva demasiado «cargando» sin sonar (fuente caducada, conexión cortada) se vuelve a pedir una vez;
+  // si tampoco arranca, se avisa. Antes el indicador giraba para siempre y solo cambiar de canción lo arreglaba.
+  useEffect(() => {
+    if (!isBuffering || !usesAudio || !audioArmed || !videoId) return undefined;
+    const timer = setTimeout(() => {
+      if (stallAction(stallRetriesRef.current) === 'reload') {
+        stallRetriesRef.current += 1;
+        reloadFromCurrent();
+        return;
+      }
+      stallRetriesRef.current = 0;
+      setIsBuffering(false);
+      setIsPlaying(false);
+      setPlayerError('No se pudo reproducir esta canción. Vuelve a intentarlo.');
+    }, STALL_RELOAD_MS);
+    return () => clearTimeout(timer);
+  }, [isBuffering, usesAudio, audioArmed, videoId, reloadNonce, reloadFromCurrent]);
 
   const playPrev = useCallback(() => {
     const position = usesAudio
@@ -465,7 +524,7 @@ export function usePlayer({ isDownloaded, enabled = true, onQueueEnd, onQueueSta
       if (isSupersededPlay({ error, playId: videoId, currentId: videoIdRef.current })) return;
       setPlayerError(isLocal ? 'No se pudo reproducir el archivo descargado.' : 'No se pudo reproducir el audio de este vídeo.');
     });
-  }, [videoId, usesAudio, isLocal, audioArmed, directFailedIds]);
+  }, [videoId, usesAudio, isLocal, audioArmed, directFailedIds, reloadNonce]);
 
   // Fundido de 1 s al empezar y al terminar cada canción (fadeModel). Se aplica sobre el volumen elegido: en <audio>
   // con `volume` y en el iframe con setVolume, y solo se escribe cuando cambia. Se recalcula con un temporizador corto
@@ -597,9 +656,9 @@ export function usePlayer({ isDownloaded, enabled = true, onQueueEnd, onQueueSta
     preload: 'auto',
     onCanPlay: () => perfMark('audio-canplay', { id: videoIdRef.current }),
     onPlay: () => { setIsPlaying(true); setIsBuffering(false); window.dispatchEvent(new CustomEvent(PLAY_EVENT)); },
-    onPause: () => { setIsPlaying(false); setIsBuffering(false); }, // pausar mientras carga no debe dejar el indicador de carga girando
+    onPause: () => { pausedAtRef.current = Date.now(); setIsPlaying(false); setIsBuffering(false); }, // pausar mientras carga no debe dejar el indicador de carga girando
     onWaiting: () => setIsBuffering(true),
-    onPlaying: () => { setIsBuffering(false); perfMark('audio-playing', { id: videoIdRef.current }); },
+    onPlaying: () => { stallRetriesRef.current = 0; pausedAtRef.current = 0; setIsBuffering(false); perfMark('audio-playing', { id: videoIdRef.current }); },
     // Un stream sin longitud conocida informa Infinity: se conserva la duración del catálogo.
     onLoadedMetadata: (event) => { if (Number.isFinite(event.currentTarget.duration)) setDuration(event.currentTarget.duration); },
     onTimeUpdate: (event) => { applyFade(); if (!seeking) setCurrentTime(event.currentTarget.currentTime); },

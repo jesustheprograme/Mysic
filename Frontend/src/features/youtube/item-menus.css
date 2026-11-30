@@ -1,3 +1,7 @@
+/* Por encima del panel del reproductor (z-index 55) y de cualquier otro panel fijo: los desplegables nunca quedan debajo.
+   Radix copia el z-index del contenido a su capa, así que se fuerza en la capa. */
+[data-radix-popper-content-wrapper] { z-index: 200 !important; }
+
 /* Menús contextuales de canciones y tarjetas (panel neutro del tema de Mysic, filas de 30px, acento en la primera). */
 .ym-menu {
   width: 212px;

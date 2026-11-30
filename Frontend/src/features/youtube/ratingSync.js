@@ -10,6 +10,8 @@
 
 export const RECENT_MS = 2 * 60_000
 const RETRY_DELAY_MS = 2500
+// Las peticiones del mismo elemento van en cola: sin tope, una que se cuelga bloquearía todos sus cambios posteriores.
+const REQUEST_TIMEOUT_MS = 15_000
 
 const keyOf = (kind, id) => `${kind}:${id}`
 
@@ -17,12 +19,12 @@ const keyOf = (kind, id) => `${kind}:${id}`
 export const isUnsupportedRating = (error) => error?.status === 404 && !error?.code
 /** Cuenta sin vincular: no hay nada que reenviar. */
 export const isUnlinked = (error) => error?.status === 409 || error?.code === 'YOUTUBE_NOT_LINKED'
-const isTransient = (error) => [502, 503, 504].includes(error?.status) || error?.name === 'TypeError'
+const isTransient = (error) => [502, 503, 504].includes(error?.status) || error?.name === 'TypeError' || error?.name === 'TimeoutError'
 
 // El módulo de red toca window al cargarse: se importa al enviar, no al arrancar (así las pruebas no lo necesitan).
 async function requestRating(kind, id, on) {
   const { API_BASE } = await import('./lib/api.js')
-  const response = await fetch(`${API_BASE}/library/rating/${kind}/${encodeURIComponent(id)}`, { credentials: 'include', method: on ? 'PUT' : 'DELETE' })
+  const response = await fetch(`${API_BASE}/library/rating/${kind}/${encodeURIComponent(id)}`, { credentials: 'include', method: on ? 'PUT' : 'DELETE', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
     throw Object.assign(new Error(body.error || `Error ${response.status}`), { code: body.code, status: response.status })
@@ -36,6 +38,7 @@ async function requestRating(kind, id, on) {
  */
 export function createRatingSync({ now = Date.now, request = requestRating, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
   const recent = new Map()
+  const pending = new Map()
 
   const prune = () => {
     const current = now()
@@ -50,24 +53,31 @@ export function createRatingSync({ now = Date.now, request = requestRating, wait
     },
     /** Anota la marca y la reenvía. Un reintento si el fallo parece pasajero. */
     async push(kind, id, on) {
-      recent.set(keyOf(kind, id), { on, until: now() + RECENT_MS })
+      const key = keyOf(kind, id)
+      const marker = Symbol(key)
+      recent.set(key, { on, until: now() + RECENT_MS, marker })
+      const previous = pending.get(key) || Promise.resolve()
+      const task = previous.catch(() => {}).then(async () => {
       for (let attempt = 0; ; attempt += 1) {
         try {
           await request(kind, id, on)
           return 'synced'
         } catch (error) {
           if (isUnsupportedRating(error) || isUnlinked(error)) {
-            recent.delete(keyOf(kind, id))
+            if (recent.get(key)?.marker === marker) recent.delete(key)
             return 'local'
           }
           if (attempt === 0 && isTransient(error)) {
             await wait(RETRY_DELAY_MS)
             continue
           }
-          recent.delete(keyOf(kind, id))
+          if (recent.get(key)?.marker === marker) recent.delete(key)
           return 'failed'
         }
       }
+      })
+      pending.set(key, task)
+      try { return await task } finally { if (pending.get(key) === task) pending.delete(key) }
     },
   }
 }

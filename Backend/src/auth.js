@@ -72,7 +72,7 @@ function cookieOptions(config, remember = false, desktop = false) {
 
 function startSession(req, res, user, config, remember) {
   const token = jwt.sign(
-    { sub: user._id.toString() },
+    { sub: user._id.toString(), ver: user.tokenVersion || 0 },
     config.jwtSecret,
     { expiresIn: remember ? REMEMBERED_SESSION_DURATION : SESSION_DURATION },
   )
@@ -110,6 +110,12 @@ function buildGoogleLinkChanges(user, payload, updatedAt = new Date()) {
   }
 
   if (!user.avatarUrl && payload.picture) changes.avatarUrl = payload.picture
+  // Una cuenta creada con contraseña aún no demuestra ser dueña del correo. Al
+  // verificarlo con Google se elimina esa contraseña y se invalidan sus cookies.
+  if (user.passwordHash) {
+    changes.passwordHash = null
+    changes.tokenVersion = (user.tokenVersion || 0) + 1
+  }
   return changes
 }
 
@@ -156,6 +162,12 @@ async function getAuthenticatedUser(req, res, config, { fresh = false } = {}) {
     return null
   }
 
+  if ((payload.ver || 0) !== (user.tokenVersion || 0)) {
+    clearSession(req, res, config)
+    res.status(401).json({ message: 'La sesión fue invalidada.' })
+    return null
+  }
+
   return user
 }
 
@@ -183,6 +195,7 @@ function createAuthHandlers(config) {
         username: parsed.data.username,
         email,
         passwordHash: await bcrypt.hash(parsed.data.password, 12),
+        tokenVersion: 0,
         providers: ['password'],
         createdAt: now,
         updatedAt: now,
@@ -279,6 +292,7 @@ function createAuthHandlers(config) {
             username: payload.name?.trim() || email.split('@')[0],
             email,
             passwordHash: null,
+            tokenVersion: 0,
             googleSub: payload.sub,
             avatarUrl: payload.picture || null,
             providers: ['google'],

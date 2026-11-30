@@ -8,10 +8,15 @@ import { mapAlbumItem, mapSong, pickThumbnail, plainText } from './mappers.mjs';
 
 const MAX_VIDEO_THUMBNAILS = 8;
 const artistSourceCache = createAsyncTtlCache({ ttlMs: config.browseCacheTtlMs, maxSize: config.requestCacheMax });
-const artistCache = createAsyncTtlCache({ ttlMs: config.browseCacheTtlMs, maxSize: config.requestCacheMax });
+// Resultado degradado: se devolvió con huecos porque falló una consulta secundaria (canal). Se sirve, pero no se guarda en caché:
+// de lo contrario un fallo puntual de YouTube dejaría la página incompleta durante todo el TTL.
+export const DEGRADED = Symbol('degraded');
+const notDegraded = (value) => !value?.[DEGRADED];
+const degraded = (value) => Object.defineProperty(value, DEGRADED, { value: true, enumerable: false });
+const artistCache = createAsyncTtlCache({ ttlMs: config.browseCacheTtlMs, maxSize: config.requestCacheMax, shouldCache: notDegraded });
 const artistReleasesCache = createAsyncTtlCache({ ttlMs: config.browseCacheTtlMs, maxSize: config.requestCacheMax });
 const artistTopSongDetailsCache = createAsyncTtlCache({ ttlMs: config.browseCacheTtlMs, maxSize: config.requestCacheMax });
-const artistSongsCache = createAsyncTtlCache({ ttlMs: config.browseCacheTtlMs, maxSize: config.requestCacheMax });
+const artistSongsCache = createAsyncTtlCache({ ttlMs: config.browseCacheTtlMs, maxSize: config.requestCacheMax, shouldCache: notDegraded });
 
 function mapReleaseItems(items, artist) {
   return (items || [])
@@ -160,18 +165,13 @@ const getChannelSource = (id) => channelSourceCache.get(id, () => getYoutube().g
 
 export function getChannelVideos(id, defaults = {}, limit = MAX_CHANNEL_VIDEOS) {
   return channelVideosCache.get(`${id}:${limit}`, async () => {
-    try {
-      const channel = await getChannelSource(id);
-      return await collectChannelVideos(await channel.getVideos(), { ...defaults, artistId: id }, limit);
-    } catch (error) {
-      console.warn(`[artist] sin vídeos de canal para ${id}: ${error.message}`);
-      return [];
-    }
+    const channel = await getChannelSource(id);
+    return collectChannelVideos(await channel.getVideos(), { ...defaults, artistId: id }, limit);
   });
 }
 
 // --- Perfil de canal (como la página de canal de Limusic): suscriptores, avatar y listas de reproducción ---
-const channelProfileCache = createAsyncTtlCache({ ttlMs: config.browseCacheTtlMs, maxSize: config.requestCacheMax });
+const channelProfileCache = createAsyncTtlCache({ ttlMs: config.browseCacheTtlMs, maxSize: config.requestCacheMax, shouldCache: notDegraded });
 
 /** "422 subscribers" entre los datos de la cabecera del canal ("@Q2000_", "422 subscribers", "311 videos"). */
 export function channelSubscribers(channel) {
@@ -230,19 +230,20 @@ export function createVideoPreview(sections, defaults) {
 
 export function getChannelProfile(id) {
   return channelProfileCache.get(id, async () => {
-    try {
-      const channel = await getChannelSource(id);
-      const avatar = pickThumbnail(channel.header?.content?.image?.avatar?.image ?? channel.metadata?.avatar);
-      let playlists = [];
-      if (channel.has_playlists) {
-        const feed = await channel.getPlaylists().catch(() => null);
-        playlists = (feed?.playlists || []).map(mapChannelPlaylist).filter(Boolean);
-      }
-      return { avatar: avatar ? avatar.replace(/=s\d+/, '=s800') : '', subscribers: channelSubscribers(channel), playlists };
-    } catch (error) {
-      console.warn(`[artist] sin perfil de canal para ${id}: ${error.message}`);
-      return { avatar: '', subscribers: '', playlists: [] };
+    const channel = await getChannelSource(id);
+    const avatar = pickThumbnail(channel.header?.content?.image?.avatar?.image ?? channel.metadata?.avatar);
+    let playlists = [];
+    let playlistsFailed = false;
+    if (channel.has_playlists) {
+      const feed = await channel.getPlaylists().catch((error) => {
+        playlistsFailed = true;
+        console.warn(`[artist] sin listas de canal para ${id}: ${error.message}`);
+        return null;
+      });
+      playlists = (feed?.playlists || []).map(mapChannelPlaylist).filter(Boolean);
     }
+    const profile = { avatar: avatar ? avatar.replace(/=s\d+/, '=s800') : '', subscribers: channelSubscribers(channel), playlists };
+    return playlistsFailed ? degraded(profile) : profile;
   });
 }
 
@@ -361,7 +362,14 @@ export async function getArtistSongs(id) {
     const section = (artist.sections || []).find((item) => item.type === 'MusicShelf');
     const playlistId = section?.endpoint?.payload?.browseId;
     if (!playlistId) {
-      return { id, name, songs: await getChannelVideos(id, { artist: name, thumbnail: pickThumbnail(artist.header?.thumbnail ?? artist.header?.foreground_thumbnail) }) };
+      let failed = false;
+      const songs = await getChannelVideos(id, { artist: name, thumbnail: pickThumbnail(artist.header?.thumbnail ?? artist.header?.foreground_thumbnail) }).catch((error) => {
+        failed = true;
+        console.warn(`[artist] sin vídeos de canal para ${id}: ${error.message}`);
+        return [];
+      });
+      const result = { id, name, songs };
+      return failed ? degraded(result) : result;
     }
     const playlist = await youtube.music.getPlaylist(playlistId);
     const songs = await collectArtistSongs(playlist, {
@@ -392,16 +400,24 @@ async function loadArtistPage(id) {
   let playlists = createPlaylistShelves(sections);
   let videos = createVideoPreview(sections, { artist: name, artistId: id, thumbnail });
   let kind = 'artist';
+  let channelFailed = false;
   let subtitle = '';
   let portrait = thumbnail || pickThumbnail(header?.foreground_thumbnail);
   // Canal sin música en YouTube Music: se muestran sus vídeos más recientes (la lista completa, en "Ver todas"),
   // sus suscriptores, su avatar y todas sus listas de reproducción, como hace la página de canal de Limusic.
   if (!topSongs.length && !shelves.length) {
     kind = 'channel';
+    // Si el canal falla se sirve igualmente la página con los vídeos del carrusel, pero marcada como degradada (sin caché).
+    const fallback = (label, value) => (error) => {
+      channelFailed = true;
+      console.warn(`[artist] sin ${label} de canal para ${id}: ${error.message}`);
+      return value;
+    };
     const [channelVideos, profile] = await Promise.all([
-      getChannelVideos(id, { artist: name, thumbnail: portrait }, 8),
-      getChannelProfile(id),
+      getChannelVideos(id, { artist: name, thumbnail: portrait }, 8).catch(fallback('vídeos', [])),
+      getChannelProfile(id).catch(fallback('perfil', { avatar: '', subscribers: '', playlists: [] })),
     ]);
+    if (profile[DEGRADED]) channelFailed = true;
     // Los del canal traen duración; si el canal falla quedan los del carrusel de YouTube Music.
     topSongs = channelVideos.length ? channelVideos : videos.slice(0, 8);
     videos = [];
@@ -410,7 +426,7 @@ async function loadArtistPage(id) {
     if (profile.playlists.length) playlists = [{ title: 'Playlists', items: profile.playlists }];
   }
 
-  return {
+  const result = {
     page: {
       id,
       name,
@@ -431,4 +447,5 @@ async function loadArtistPage(id) {
     // Datos de YouTube ya obtenidos (sin canal) para que el agregador no repita llamadas
     media,
   };
+  return channelFailed ? degraded(result) : result;
 }

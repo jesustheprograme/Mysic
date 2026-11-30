@@ -208,6 +208,31 @@
   cursor: default;
 }
 
+/* «Buscar actualizaciones»: texto en dos líneas (estado y versión instalada). */
+.titlebar__menu-update {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.titlebar__menu-update small {
+  color: #8f9795;
+  font-size: 11px;
+}
+
+.titlebar__menu-item--update:disabled {
+  opacity: 0.75;
+}
+
+.titlebar__spin {
+  animation: titlebar-spin 900ms linear infinite;
+}
+
+@keyframes titlebar-spin {
+  to { rotate: 360deg; }
+}
+
 .titlebar__menu-separator {
   display: block;
   height: 1px;

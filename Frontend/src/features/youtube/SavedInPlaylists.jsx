@@ -61,7 +61,7 @@ export default function SavedInPlaylists({ onOpen, songId }) {
           <span className="saved-in-card__eyebrow">Guardada en</span>
           {lists.slice(0, 4).map((list) => (
             <button className="saved-in-card__list" key={list.id} type="button" onClick={() => { setPosition(null); onOpen?.(list.id) }}>
-              {list.thumbnail ? <img alt="" src={sizedImage(list.thumbnail, 40)} width="38" height="38" decoding="async" /> : <i aria-hidden="true" />}
+              {list.thumbnail ? <img alt="" src={sizedImage(list.thumbnail, 40)} width="38" height="38" loading="lazy" decoding="async" /> : <i aria-hidden="true" />}
               <span>
                 <strong>{list.title}</strong>
                 <small>{list.author ? `${list.author} • ` : ''}{tracks(list.count)}</small>

@@ -4,6 +4,7 @@
 // estado de conexión del navegador y acciones.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
+import { runDownloadQueue } from '../lib/downloadQueue.js';
 
 const POLL_MS = 1200;
 
@@ -66,11 +67,31 @@ export function useDownloads() {
     [refresh]
   );
 
+  // Una playlist entera se encola de 3 en 3 (el tope del servidor): antes se lanzaban todas a la vez y el servidor
+  // rechazaba con 429 las que pasaban del tope, sin que el usuario lo supiera.
   const downloadMany = useCallback(
     (songs) => {
-      songs.filter((s) => s.id && !downloadedIdsRef.current.has(s.id)).forEach((s) => downloadSong(s));
+      const todo = songs.filter((s) => s.id && !downloadedIdsRef.current.has(s.id));
+      void runDownloadQueue(todo, {
+        limit: 3,
+        start: async (song) => {
+          setDownloads((prev) => ({ ...prev, jobs: { ...prev.jobs, [song.id]: { status: 'downloading', progress: 0 } } }));
+          await api.downloads.add(song);
+        },
+        finished: async (song) => {
+          for (;;) {
+            await new Promise((resolve) => window.setTimeout(resolve, POLL_MS));
+            const data = await api.downloads.list();
+            setDownloads({ items: data.items || [], jobs: data.jobs || {} });
+            if (data.jobs?.[song.id]?.status !== 'downloading') return;
+          }
+        },
+      }).then(({ failed }) => {
+        if (failed.length) console.error(`No se pudieron iniciar ${failed.length} descargas`);
+        refresh();
+      });
     },
-    [downloadSong]
+    [refresh]
   );
 
   const deleteDownload = useCallback(

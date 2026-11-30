@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { barePlaylistId, createPlaylistEditRoutes, editPayload, editSucceeded, optionThumbnail, parseAddToPlaylist } from './playlist-edit.mjs'
+import { addManyPayloads, barePlaylistId, createPayload, createPlaylistEditRoutes, editPayload, findPlaylistId, renameActions, editSucceeded, optionThumbnail, parseAddToPlaylist } from './playlist-edit.mjs'
 
 // Forma de la respuesta de /playlist/get_add_to_playlist (YouTube Music), recortada.
 const targetsResponse = {
@@ -112,4 +112,65 @@ test('optionThumbnail: la portada más grande, sea cual sea la forma en que lleg
   assert.equal(optionThumbnail({ thumbnails: [{ thumbnails: [{ width: 10 }] }] }), null, 'sin url no hay portada')
   const parsed = parseAddToPlaylist({ a: { playlistAddToOptionRenderer: { playlistId: 'PLx', title: { simpleText: 'Con portada' }, containsSelectedVideos: 'NONE', ...nested } } })
   assert.equal(parsed[0].thumbnail, 'https://i.ytimg.com/big.jpg')
+})
+
+// --- Crear, renombrar y borrar playlists en la cuenta de YouTube ---
+test('payloads: crear (privada), renombrar, añadir en tandas y encontrar el id', () => {
+  assert.deepEqual(createPayload('  Mi lista  '), { title: 'Mi lista', privacyStatus: 'PRIVATE' })
+  assert.deepEqual(renameActions({ title: ' Nuevo ', description: 'desc' }), [
+    { action: 'ACTION_SET_PLAYLIST_NAME', playlistName: 'Nuevo' },
+    { action: 'ACTION_SET_PLAYLIST_DESCRIPTION', playlistDescription: 'desc' },
+  ])
+  assert.deepEqual(renameActions({ title: '   ' }), [])
+  const ids = Array.from({ length: 230 }, (_, i) => `vid${String(i).padStart(8, '0')}`)
+  const tandas = addManyPayloads('VLPLabc12345', [...ids, ids[0]])
+  assert.deepEqual(tandas.map((t) => t.actions.length), [100, 100, 30], 'tandas de 100 y sin repetidos')
+  assert.equal(tandas[0].playlistId, 'PLabc12345')
+  assert.equal(findPlaylistId({ a: [{ b: { playlistId: 'VLPLxyz98765' } }] }), 'PLxyz98765')
+  assert.equal(findPlaylistId({ nada: 1 }), null)
+})
+
+test('rutas: crear una playlist con canciones, renombrarla y borrarla', async () => {
+  const youtube = fakeYoutube((endpoint) => (endpoint === '/playlist/create'
+    ? { success: true, status_code: 200, data: { playlistId: 'PLnueva12345' } }
+    : { success: true, status_code: 200, data: { status: 'STATUS_SUCCEEDED' } }))
+  const routes = createPlaylistEditRoutes({ clientFor: async () => youtube, hasAuth: async () => true, ready })
+
+  const created = await run(routes.create, { body: { title: 'Mi lista', description: 'Hola', videoIds: ['dQw4w9WgXcQ', 'dQw4w9WgXcQ', 'corto'] } })
+  assert.equal(created.statusCode, 201)
+  assert.deepEqual(created.body, { ok: true, playlistId: 'PLnueva12345', added: 1, partial: false })
+  assert.equal(youtube.calls[0].endpoint, '/playlist/create')
+  assert.deepEqual(youtube.calls[0].payload, { title: 'Mi lista', privacyStatus: 'PRIVATE', client: 'YTMUSIC' })
+  assert.equal(youtube.calls[1].payload.actions[0].action, 'ACTION_SET_PLAYLIST_DESCRIPTION')
+  assert.equal(youtube.calls[2].payload.actions.length, 1, 'repetidas y no válidas descartadas')
+
+  assert.equal((await run(routes.create, { body: { title: '  ' } })).statusCode, 400)
+
+  const renamed = await run(routes.update, { params: { id: 'PLnueva12345' }, body: { title: 'Otro' } })
+  assert.equal(renamed.statusCode, 200)
+  assert.equal(youtube.calls.at(-1).payload.actions[0].action, 'ACTION_SET_PLAYLIST_NAME')
+  assert.equal((await run(routes.update, { params: { id: 'PLnueva12345' }, body: {} })).statusCode, 400)
+
+  const deleted = await run(routes.destroy, { params: { id: 'PLnueva12345' } })
+  assert.equal(deleted.statusCode, 200)
+  assert.deepEqual(youtube.calls.at(-1), { endpoint: '/playlist/delete', payload: { playlistId: 'PLnueva12345', client: 'YTMUSIC' } })
+  const before = youtube.calls.length
+  for (const id of ['LM', 'WL', 'RDCLAK5uy_x', 'OLAK5uy_abcdef1234', 'VLLM']) {
+    assert.equal((await run(routes.destroy, { params: { id } })).statusCode, 400, `${id} no se puede borrar`)
+  }
+  assert.equal(youtube.calls.length, before, 'las listas automáticas no llegan a YouTube')
+})
+
+test('rutas: si falla añadir canciones, la playlist creada se conserva y se avisa', async () => {
+  const youtube = fakeYoutube((endpoint) => (endpoint === '/playlist/create'
+    ? { success: true, status_code: 200, data: { playlistId: 'PLnueva12345' } }
+    : { success: true, status_code: 200, data: { status: 'STATUS_FAILED' } }))
+  const routes = createPlaylistEditRoutes({ clientFor: async () => youtube, hasAuth: async () => true, ready })
+  const created = await run(routes.create, { body: { title: 'Mi lista', videoIds: ['dQw4w9WgXcQ'] } })
+  assert.equal(created.statusCode, 201)
+  assert.equal(created.body.partial, true)
+  assert.equal(created.body.playlistId, 'PLnueva12345')
+
+  const unlinked = createPlaylistEditRoutes({ clientFor: async () => null, hasAuth: async () => false, ready })
+  assert.equal((await run(unlinked.create, { body: { title: 'x' } })).body.code, 'YOUTUBE_NOT_LINKED')
 })
