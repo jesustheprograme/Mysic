@@ -8,6 +8,9 @@
 // el plugin updater). Android: etiqueta android-v<versionCode>, NO marcada como «latest» (si lo fuera, el escritorio
 // dejaría de encontrar su latest.json); sube Mysic-android-<código>.apk y su .sha256.
 // La publicación se crea como borrador y solo se hace pública cuando todo está subido: nadie recibe una versión a medias.
+// Si algo falla a mitad (red cortada, error de GitHub), el borrador se borra antes de salir, así que se puede repetir
+// sin más. Y al empezar se borran los borradores de la misma etiqueta que dejara una ejecución interrumpida (ventana
+// cerrada a mitad). Solo se borran borradores de esa etiqueta: nunca una publicación ya pública ni la de otra versión.
 // Credenciales: variable GITHUB_TOKEN (o GH_TOKEN); si no hay, las que git ya tenga guardadas para github.com.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -37,6 +40,7 @@ function token() {
   return password
 }
 
+/** Lanza (no sale): así quien llama puede limpiar el borrador antes de terminar. */
 async function github(method, url, { body, headers = {}, auth }) {
   const response = await fetch(url, {
     body,
@@ -44,8 +48,22 @@ async function github(method, url, { body, headers = {}, auth }) {
     method,
   })
   const text = await response.text()
-  if (!response.ok) fail(`${method} ${url.replace(/\?.*/, '')} -> ${response.status} ${text.slice(0, 300)}`)
+  if (!response.ok) throw new Error(`${method} ${url.replace(/\?.*/, '')} -> ${response.status} ${text.slice(0, 300)}`)
   return text ? JSON.parse(text) : null
+}
+
+/** Borra la publicación [id] solo si sigue siendo un borrador de [tag]. Devuelve si la borró. */
+async function deleteDraft(auth, id, tag) {
+  const current = await github('GET', `${API}/releases/${id}`, { auth })
+  if (!current.draft || current.tag_name !== tag) return false
+  await github('DELETE', `${API}/releases/${id}`, { auth })
+  return true
+}
+
+/** Borradores de [tag] que dejó una ejecución interrumpida (los borradores no aparecen en /releases/tags/<tag>). */
+async function leftoverDrafts(auth, tag) {
+  const releases = await github('GET', `${API}/releases?per_page=100`, { auth })
+  return releases.filter((release) => release.draft && release.tag_name === tag)
 }
 
 function plan() {
@@ -115,20 +133,45 @@ if (dryRun) {
 }
 
 const auth = token()
-const existing = await fetch(`${API}/releases/tags/${release.tag}`, { headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${auth}`, 'User-Agent': 'mysic-release-script' } })
-if (existing.ok) fail(`Ya existe la publicación ${release.tag}. Sube la versión antes de publicar otra vez.`)
+let draft
+try {
+  const existing = await fetch(`${API}/releases/tags/${release.tag}`, { headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${auth}`, 'User-Agent': 'mysic-release-script' } })
+  if (existing.ok) fail(`Ya existe la publicación ${release.tag}. Sube la versión antes de publicar otra vez.`)
 
-const draft = await github('POST', `${API}/releases`, {
-  auth,
-  body: JSON.stringify({ body: release.notes, draft: true, name: release.name, prerelease: false, tag_name: release.tag }),
-})
-for (const asset of release.assets) {
-  const uploadUrl = `${draft.upload_url.replace(/\{.*$/, '')}?name=${encodeURIComponent(asset.name)}`
-  await github('POST', uploadUrl, { auth, body: asset.data, headers: { 'Content-Type': asset.type } })
-  console.log(`  subido ${asset.name}`)
+  for (const leftover of await leftoverDrafts(auth, release.tag)) {
+    if (await deleteDraft(auth, leftover.id, release.tag)) {
+      console.log(`  borrado el borrador a medias de una ejecución anterior (id ${leftover.id})`)
+    }
+  }
+
+  draft = await github('POST', `${API}/releases`, {
+    auth,
+    body: JSON.stringify({ body: release.notes, draft: true, name: release.name, prerelease: false, tag_name: release.tag }),
+  })
+  for (const asset of release.assets) {
+    const uploadUrl = `${draft.upload_url.replace(/\{.*$/, '')}?name=${encodeURIComponent(asset.name)}`
+    await github('POST', uploadUrl, { auth, body: asset.data, headers: { 'Content-Type': asset.type } })
+    console.log(`  subido ${asset.name}`)
+  }
+  const published = await github('PATCH', `${API}/releases/${draft.id}`, {
+    auth,
+    body: JSON.stringify({ draft: false, make_latest: release.latest ? 'true' : 'false' }),
+  })
+  console.log(`Publicado: ${published.html_url}`)
+} catch (error) {
+  const reason = error?.cause?.code ?? error?.message ?? String(error)
+  console.error(`ERROR: ${reason}`)
+  if (draft) {
+    // Solo si sigue siendo borrador: si la publicación llegó a hacerse y solo se perdió la respuesta, se deja.
+    try {
+      if (await deleteDraft(auth, draft.id, release.tag)) {
+        console.error('Se ha borrado el borrador a medias: nadie ha recibido nada. Se puede repetir sin más.')
+      } else {
+        console.error(`La publicación ${release.tag} ya no es un borrador: revísala en GitHub antes de repetir.`)
+      }
+    } catch (cleanup) {
+      console.error(`No se pudo borrar el borrador (id ${draft.id}): ${cleanup?.cause?.code ?? cleanup?.message}. Al repetir se borrará solo.`)
+    }
+  }
+  process.exit(1)
 }
-const published = await github('PATCH', `${API}/releases/${draft.id}`, {
-  auth,
-  body: JSON.stringify({ draft: false, make_latest: release.latest ? 'true' : 'false' }),
-})
-console.log(`Publicado: ${published.html_url}`)
