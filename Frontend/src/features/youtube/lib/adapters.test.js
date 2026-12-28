@@ -37,3 +37,11 @@ test('muestra el lanzamiento de una canción en vez de una duración desconocida
 test('identifica como sencillo una canción sin lanzamiento publicado', () => {
   assert.equal(adaptBrowseItem({ id: 'song-2', kind: 'song', title: 'Demo' }).detail, 'Sencillo')
 })
+
+test('la tarjeta de una playlist muestra solo el autor, sin el conteo en inglés', () => {
+  const card = (subtitle) => adaptBrowseItem({ id: 'PL1', kind: 'playlist', subtitle, title: 'Demo' }).artist
+
+  assert.equal(card('The adventurer • 33 tracks'), 'The adventurer')
+  assert.equal(card('Playlist • 50 songs'), 'Playlist • 50 songs')
+  assert.equal(card('YouTube Music'), 'YouTube Music')
+})

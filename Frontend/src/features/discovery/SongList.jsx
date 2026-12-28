@@ -55,7 +55,7 @@ export function SongRow({
   }
 
   return (
-    <div onContextMenu={song.source === 'youtube' ? ctxMenu('song', song) : undefined} className={`song-row${showNumber ? ' song-row--numbered' : ''}${selected ? ' song-row--active' : ''}${selected && selectedSongPlaying ? ' song-row--playing' : ''}${previewStatus ? ` song-row--preview-${previewStatus}` : ''}`}>
+    <div onContextMenu={song.source === 'youtube' ? ctxMenu('song', song) : undefined} className={`song-row${song.source === 'youtube' ? ' drag-mark' : ''}${showNumber ? ' song-row--numbered' : ''}${selected ? ' song-row--active' : ''}${selected && selectedSongPlaying ? ' song-row--playing' : ''}${previewStatus ? ` song-row--preview-${previewStatus}` : ''}`}>
       {showNumber && <span className="song-row__number" aria-hidden="true">{index + 1}</span>}
       <div className="song-row__main">
         <button className="song-row__artwork playback-hover" type="button" aria-label={selected && selectedSongPlaying ? `Pausar ${song.title}` : `Reproducir ${song.title}`} aria-pressed={selected && selectedSongPlaying} onClick={selectSong} onPointerEnter={() => { if (!selected) onPreviewStart?.(song) }} onPointerLeave={onPreviewStop}>

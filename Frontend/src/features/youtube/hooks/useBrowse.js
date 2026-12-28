@@ -8,6 +8,8 @@ import { readStorage, writeStorage } from '../lib/storage.js';
 import { useSearchHistory } from './useSearchHistory.js';
 
 const BROWSE_STORAGE_KEY = 'mysic:youtube:browse-view';
+// Cuánto se espera antes de enseñar el esqueleto de la página que se abre.
+const SKELETON_DELAY_MS = 120;
 
 const SEARCH_SECTIONS = [
   ['song', 'songs'],
@@ -51,6 +53,7 @@ export function useBrowse({ progressive = false } = {}) {
   const [searchType, setSearchType] = useState('all');
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [pendingDetail, setPendingDetail] = useState(null); // { kind, token }: página que se está abriendo y tarda
   const [enriching, setEnriching] = useState(false);
   const [error, setError] = useState('');
   const [view, setView] = useState({ kind: 'home', data: null });
@@ -337,6 +340,9 @@ export function useBrowse({ progressive = false } = {}) {
     }
     setLoading(true);
     setError('');
+    // Si la página tarda más de un instante, se enseña su esqueleto (en vez de dejar la anterior); lo que llega de
+    // caché o casi al momento no parpadea.
+    const skeletonTimer = setTimeout(() => setPendingDetail({ kind, token: controller }), SKELETON_DELAY_MS);
     try {
       const data = await load(controller.signal);
       if (sequence !== searchSequenceRef.current) return;
@@ -345,6 +351,8 @@ export function useBrowse({ progressive = false } = {}) {
       if (err.name === 'AbortError') return;
       if (sequence === searchSequenceRef.current) setError(err.message);
     } finally {
+      clearTimeout(skeletonTimer);
+      setPendingDetail((current) => (current?.token === controller ? null : current));
       if (detailControllerRef.current === controller) detailControllerRef.current = null;
       setLoading((current) => sequence === searchSequenceRef.current ? false : current);
     }
@@ -458,6 +466,7 @@ export function useBrowse({ progressive = false } = {}) {
     searchType,
     results,
     loading,
+    pendingDetail,
     enriching,
     error,
     view,

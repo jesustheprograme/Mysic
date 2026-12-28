@@ -84,3 +84,15 @@ export function clampSeek(value, max) {
   const limit = Number(max)
   return Number.isFinite(limit) && limit > 0 ? Math.min(target, limit) : target
 }
+
+/**
+ * ¿Hay que volver a cargar la fuente de <audio>? Solo si cambia la canción, se pide recargarla (
+once), la fuente directa
+ * falla, o aún no se había cargado. Que la canción pase a estar descargada (isLocal) mientras suena no cuenta: la lista
+ * de descargas llega unos segundos después de abrir la app y cambiar de fuente a mitad reiniciaba la canción.
+ * loaded es lo último cargado; 
+ext, lo que pide el efecto ahora ({ armed, directFailed, id, nonce }).
+ */
+export function shouldReloadAudioSource(loaded, next) {
+  return !(loaded.armed && loaded.id === next.id && loaded.nonce === next.nonce && loaded.directFailed === next.directFailed)
+}

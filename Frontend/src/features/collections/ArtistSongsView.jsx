@@ -198,7 +198,7 @@ function ArtistSongsView({
                           const playing = selected && selectedSongPlaying
                           return (
                             // `inert` en las filas ocultas (y la de la mitad): no se pueden enfocar ni pulsar hasta desplegar.
-                            <li className={selected ? 'is-active' : ''} inert={collapsible && !open && songIndex >= VISIBLE_SONGS} key={song.id} onContextMenu={song.source === 'youtube' ? ctxMenu('song', song) : undefined}>
+                            <li className={`${selected ? 'is-active' : ''}${song.source === 'youtube' ? ' drag-mark' : ''}`} inert={collapsible && !open && songIndex >= VISIBLE_SONGS} key={song.id} onContextMenu={song.source === 'youtube' ? ctxMenu('song', song) : undefined}>
                               <button type="button" aria-label={`${playing ? 'Pausar' : 'Reproducir'} ${song.title}`} onClick={() => selectSong(song)}>
                                 {playing ? <Pause size={13} fill="currentColor" aria-hidden="true" /> : <Play size={13} fill="currentColor" aria-hidden="true" />}
                                 <span>{song.title}</span>

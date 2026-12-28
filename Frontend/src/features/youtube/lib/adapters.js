@@ -34,6 +34,9 @@ export function adaptAlbum(album) {
   }
 }
 
+// "Autor • 33 tracks" no cabe en la tarjeta: se queda solo el autor.
+const cardOwner = (text) => /^(?!Playlist\b)([^•]+?) • [\d.,]+ (?:tracks?|songs?)$/.exec(text ?? '')?.[1] ?? text
+
 export function adaptBrowseItem(item) {
   if (item.kind === 'artist') return adaptArtist(item)
   if (item.kind === 'album') {
@@ -42,7 +45,7 @@ export function adaptBrowseItem(item) {
 
   return {
     artwork: item.thumbnail,
-    artist: item.artist ?? item.subtitle ?? item.album,
+    artist: cardOwner(item.artist ?? item.subtitle ?? item.album),
     artistId: item.artistId,
     detail: item.kind === 'playlist' ? 'Playlist' : item.album || 'Sencillo',
     detailId: item.kind === 'song' ? item.albumId : null,

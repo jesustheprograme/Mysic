@@ -6,6 +6,7 @@ import { useState } from 'react'
 import LyricsSection, { LyricsToggleButton } from '../../features/lyrics/LyricsSection.jsx'
 import useTaskbarControls from '../../features/taskbar/useTaskbarControls.js'
 import HeartToggle from '../HeartToggle.jsx'
+import useDockPeek from '../reproductor/useDockPeek.js'
 import {
   CompactNowPlaying,
   PlayerDiscoveryLoader,
@@ -24,6 +25,8 @@ function AudioPlayerDock(props) {
     onPrevious, onQueueSelect, onToggleCollapsed, onToggleFavorite, queue, suppressed = false, track,
   } = props
   const player = useAudioPlayerDock(props)
+  const [dockRef, peeking] = useDockPeek(collapsed)
+  const compact = collapsed && !peeking
   const [lyricsOpen, setLyricsOpen] = useState(false)
   // Botones de la miniatura de la barra de tareas (Windows): los maneja el reproductor que tiene el control.
   useTaskbarControls({
@@ -43,7 +46,8 @@ function AudioPlayerDock(props) {
 
   return (
     <aside
-      className={`player-dock player-dock--animated${collapsed ? ' player-dock--collapsed' : ''}${player.trackChangeAnimationEnabled ? ' player-dock--track-changing' : ''}${suppressed ? ' player-dock--suppressed' : ''}`}
+      ref={dockRef}
+      className={`player-dock player-dock--animated${compact ? ' player-dock--collapsed' : ''}${peeking ? ' player-dock--peek' : ''}${player.trackChangeAnimationEnabled ? ' player-dock--track-changing' : ''}${suppressed ? ' player-dock--suppressed' : ''}`}
       aria-label={`Reproductor de ${track.title}`}
       aria-hidden={suppressed || undefined}
       inert={suppressed || undefined}
@@ -53,14 +57,14 @@ function AudioPlayerDock(props) {
       <button
         className="player-dock__collapse"
         type="button"
-        aria-expanded={!collapsed}
+        aria-expanded={!compact}
         aria-label={collapsed ? 'Desplegar reproductor' : 'Contraer reproductor'}
         title={collapsed ? 'Desplegar reproductor' : 'Contraer reproductor'}
         onClick={onToggleCollapsed}
       >
         <PlayerPanelToggleIcon collapsed={collapsed} />
       </button>
-      {collapsed && !isLoading && (
+      {compact && !isLoading && (
         <div className="player-dock__compact">
           <CompactNowPlaying
             analyser={player.analyser}

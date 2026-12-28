@@ -1,4 +1,5 @@
 import { Check, Copy, ExternalLink, LayoutGrid, Library, Link2, Link2Off, LoaderCircle, UserRound, WifiOff } from 'lucide-react'
+import { libraryOwner, spanishPlaylistMeta } from './playlistOwner.js'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PlaylistSuggestions from '../playlists/PlaylistSuggestions.jsx'
 import useProgressiveCount from './useProgressiveCount.js'
@@ -10,6 +11,9 @@ import HomeRail from '../discovery/HomeRail.jsx'
 import CommunityShelf from './CommunityShelf.jsx'
 import LibraryView from './LibraryView.jsx'
 import QuickAccess from './QuickAccess.jsx'
+import AsmrShelf from '../asmr/AsmrShelf.jsx'
+import RadioShelf from '../radio/RadioShelf.jsx'
+import { ArtistSkeleton, CollectionSkeleton, ListSkeleton, ShelvesSkeleton } from '../skeleton/Skeletons.jsx'
 import { filterShelves, useBlockList } from './blockList.js'
 import { ctxMenu } from './contextMenuStore.js'
 import { shortcutKey, usePinnedShortcuts } from './quickAccessStore.js'
@@ -350,8 +354,20 @@ function BrowseShelves({ artworkSize = railArtworkPx(DEFAULT_LAYOUT.cardSize), c
 }
 // Esqueleto de la portada mientras no hay nada que mostrar (arranque en frío). Nunca una cuenta falsa ni un hueco.
 function FeedSkeleton({ label = 'Cargando recomendaciones' }) {
-  return <div className="home-page yt-landing"><div className="yt-feed-skeleton" role="status" aria-label={label}><i /><i /><i /></div></div>
+  return <div className="home-page yt-landing"><ShelvesSkeleton label={label} /></div>
 }
+
+// La página que se está abriendo (álbum, playlist, artista…) y tarda: su esqueleto, con la forma de la real.
+function DetailSkeleton({ controller, kind }) {
+  const onBack = controller.goBack
+  if (kind === 'album' || kind === 'playlist') {
+    // El álbum real no lleva miniatura por fila (todas comparten portada); la playlist sí.
+    return <CollectionSkeleton label={kind === 'album' ? 'Cargando álbum' : 'Cargando playlist'} onBack={onBack} withThumb={kind === 'playlist'} />
+  }
+  if (kind === 'artist') return <ArtistSkeleton onBack={onBack} />
+  return <ListSkeleton label="Cargando canciones" onBack={onBack} titled />
+}
+const SKELETON_KINDS = new Set(['album', 'playlist', 'artist', 'artist-songs'])
 
 // Aviso discreto con reintento: la información que ya se ve se conserva.
 function Notice({ actionLabel = 'Reintentar', children, onAction }) {
@@ -487,9 +503,12 @@ function LandingView({ controller }) {
         ? <Notice onAction={isHome ? browse.showHome : browse.view.kind === 'explore' ? browse.showExplore : undefined}>{browse.error}</Notice>
         : <div className="collection-empty" role="alert">{browse.error}</div>)}
       {/* Esqueleto solo si no hay nada que mostrar: con datos (reales o guardados) se refresca por detrás sin borrarlos. */}
-      {browse.loading && !data && <div className="yt-feed-skeleton" role="status" aria-label="Cargando recomendaciones"><i /><i /><i /></div>}
+      {browse.loading && !data && <ShelvesSkeleton />}
       {isHome && !mood && <QuickAccess controller={controller} data={controller.libraryData} />}
-      {mood && moodFeed.status === 'loading' && <div className="yt-feed-skeleton" role="status" aria-label="Cargando recomendaciones"><i /><i /><i /></div>}
+      {/* Como en el móvil: la radio bajo el primer bloque del Inicio y el ASMR justo debajo. */}
+      {isHome && !mood && <RadioShelf />}
+      {isHome && !mood && <AsmrShelf controller={controller} />}
+      {mood && moodFeed.status === 'loading' && <ShelvesSkeleton />}
       {mood && moodFeed.status === 'failed' && <Notice actionLabel="Reintentar" onAction={moodFeed.retry}>No se pudo cargar esta selección.</Notice>}
       {data && (!mood || moodFeed.data) && <BrowseShelves artworkSize={railArtworkPx(layout.cardSize)} controller={controller} shelves={applied.visible} />}
       {isHome && feed && <HomeMoreFooter more={more} onReload={mood ? moodFeed.retry : browse.showHome} />}
@@ -508,7 +527,7 @@ function ConnectivityNotice({ online }) {
 
 function SearchView({ controller }) {
   const { browse, downloads } = controller
-  return <div className="home-page"><CatalogNavigation controller={controller} /><ConnectivityNotice online={downloads.online} />{browse.error && <div className="collection-empty" role="alert">{browse.error}</div>}{browse.loading && !browse.results ? <div className="collection-empty" role="status">Cargando canciones…</div> : <SearchResults controller={controller} />}</div>
+  return <div className="home-page"><CatalogNavigation controller={controller} /><ConnectivityNotice online={downloads.online} />{browse.error && <div className="collection-empty" role="alert">{browse.error}</div>}{browse.loading && !browse.results ? <ListSkeleton label="Cargando canciones" /> : <SearchResults controller={controller} />}</div>
 }
 
 function DownloadsView({ controller }) {
@@ -572,19 +591,20 @@ function AlbumDetail({ controller }) {
 // bloque de tarjetas. La lista completa la trae la sincronización de fondo (YoutubeView: syncLikedInBackground) y
 // llega de una sola vez: la página no pide páginas ni crece mientras la miras.
 function LikedSongsDetail({ controller }) {
-  const { libraryData, libraryMeta, likedSongIds, openAlbum, openArtist, player, playSongs, renderSongActions, toggleSongFavorite } = controller
+  const { libraryData, libraryMeta, likedSongIds, openAlbum, openArtist, player, playSongs, profile, renderSongActions, toggleSongFavorite } = controller
   const sourceSongs = libraryData?.likedSongs ?? EMPTY_SONGS
   const songs = useMemo(() => sourceSongs.map(adaptSong), [sourceSongs])
   // Solo la primera vez (sin lista completa guardada) se avisa de que la lista aún no está entera.
   const syncing = Boolean(libraryMeta?.hasMore?.['liked-songs'] && !libraryMeta?.errors?.['liked-songs'])
   const collection = useMemo(() => ({
-    artist: 'YouTube Music',
+    artist: profile?.username || 'YouTube Music',
+    artistArtwork: profile?.avatarUrl || undefined,
     artwork: sourceSongs[0]?.thumbnail,
     description: syncing ? 'Sincronizando tus canciones con YouTube Music: la lista completa aparecerá en un momento.' : undefined,
     id: 'liked',
     kind: 'Playlist',
     title: 'Música que me gusta',
-  }), [sourceSongs, syncing])
+  }), [profile, sourceSongs, syncing])
   const addedAt = useAddedAt(LIKED_INDEX_ID)
   return <CollectionDetailView addedAt={addedAt ?? undefined} table collection={collection} likedSongIds={likedSongIds} onAlbumSelect={openAlbum} onArtistSelect={openArtist} onBack={controller.goBack} onPlaybackToggle={player.togglePlay} onShuffle={() => controller.playShuffled(sourceSongs)} onSongSelect={(songId) => playSongs(sourceSongs, songId)} onToggleFavorite={toggleSongFavorite} renderTrackActions={renderSongActions} selectedSongId={player.currentSong?.id} selectedSongPlaying={player.isPlaying} selectedSongSource="youtube" songs={songs} />
 }
@@ -617,12 +637,12 @@ function PlaylistDetail({ controller }) {
   // Fecha de adición (solo en tus playlists indexadas); al abrir una, su contenido actual pone al día el índice.
   const addedAt = useAddedAt(data.id)
   useEffect(() => { notePlaylistContents(data, sourceSongs) }, [data, sourceSongs])
-  return <CollectionDetailView extras={suggestions || undefined} addedAt={addedAt ?? undefined} table collection={{ artist: 'YouTube Music', artwork: data.thumbnail, description: data.description, id: data.id, kind: 'Playlist', title: data.title }} likedSongIds={likedSongIds} onAlbumSelect={openAlbum} onArtistSelect={openArtist} onBack={controller.goBack} onDownloadCollection={() => downloads.downloadMany(sourceSongs)} onPlaybackToggle={player.togglePlay} onShuffle={() => { noteListen(); controller.playShuffled(sourceSongs) }} onSongIntent={player.warmSong} onSongSelect={(songId) => { noteListen(); playSongs(sourceSongs, songId) }} onToggleFavorite={toggleSongFavorite} renderTrackActions={renderSongActions} selectedSongId={player.currentSong?.id} selectedSongPlaying={player.isPlaying} selectedSongSource="youtube" songs={sourceSongs.map(adaptSong)} />
+  return <CollectionDetailView extras={suggestions || undefined} addedAt={addedAt ?? undefined} table collection={{ artist: libraryOwner(libraryData?.playlists, data.id) || 'YouTube Music', artwork: data.thumbnail, description: spanishPlaylistMeta(data.description), id: data.id, kind: 'Playlist', title: data.title }} likedSongIds={likedSongIds} onAlbumSelect={openAlbum} onArtistSelect={openArtist} onBack={controller.goBack} onDownloadCollection={() => downloads.downloadMany(sourceSongs)} onPlaybackToggle={player.togglePlay} onShuffle={() => { noteListen(); controller.playShuffled(sourceSongs) }} onSongIntent={player.warmSong} onSongSelect={(songId) => { noteListen(); playSongs(sourceSongs, songId) }} onToggleFavorite={toggleSongFavorite} renderTrackActions={renderSongActions} selectedSongId={player.currentSong?.id} selectedSongPlaying={player.isPlaying} selectedSongSource="youtube" songs={sourceSongs.map(adaptSong)} />
 }
 
 // Playlist de Mysic (creada aquí o importada de Spotify): misma página que las de YouTube Music, sin indexarla en la biblioteca.
 function MysicPlaylistDetail({ controller }) {
-  const { browse, downloads, likedSongIds, onSetTrackInPlaylist, openAlbum, openArtist, player, playSongs, renderSongActions, toggleSongFavorite } = controller
+  const { browse, downloads, likedSongIds, onSetTrackInPlaylist, openAlbum, openArtist, player, playSongs, profile, renderSongActions, toggleSongFavorite } = controller
   const data = browse.view.data
   // La página es una copia de la playlist al abrirla: lo que se añade desde «Sugerencias» se suma aquí para verse al instante.
   const [addedSongs, setAddedSongs] = useState([])
@@ -640,7 +660,7 @@ function MysicPlaylistDetail({ controller }) {
       songs={sourceSongs}
     />
   )
-  return <CollectionDetailView extras={suggestions} table collection={{ artist: 'Mysic', artwork: data.thumbnail, description: data.description, id: data.id, kind: 'Playlist', title: data.title }} likedSongIds={likedSongIds} onAlbumSelect={openAlbum} onArtistSelect={openArtist} onBack={controller.goBack} onDownloadCollection={() => downloads.downloadMany(sourceSongs)} onPlaybackToggle={player.togglePlay} onShuffle={() => controller.playShuffled(sourceSongs)} onSongIntent={player.warmSong} onSongSelect={(songId) => playSongs(sourceSongs, songId)} onToggleFavorite={toggleSongFavorite} renderTrackActions={renderSongActions} selectedSongId={player.currentSong?.id} selectedSongPlaying={player.isPlaying} selectedSongSource="youtube" songs={songs} />
+  return <CollectionDetailView extras={suggestions} table collection={{ artist: profile?.username || 'Mysic', artistArtwork: profile?.avatarUrl || undefined, artwork: data.thumbnail, description: data.description, id: data.id, kind: 'Playlist', title: data.title }} likedSongIds={likedSongIds} onAlbumSelect={openAlbum} onArtistSelect={openArtist} onBack={controller.goBack} onDownloadCollection={() => downloads.downloadMany(sourceSongs)} onPlaybackToggle={player.togglePlay} onShuffle={() => controller.playShuffled(sourceSongs)} onSongIntent={player.warmSong} onSongSelect={(songId) => playSongs(sourceSongs, songId)} onToggleFavorite={toggleSongFavorite} renderTrackActions={renderSongActions} selectedSongId={player.currentSong?.id} selectedSongPlaying={player.isPlaying} selectedSongSource="youtube" songs={songs} />
 }
 
 // Sin cuenta vinculada la portada no muestra nada más que este botón centrado. La vinculación en
@@ -670,6 +690,8 @@ export default function YoutubeCatalogContent({ controller }) {
   if (controller.libraryOpening) return <FeedSkeleton label="Cargando biblioteca" />
   if (isLanding && controller.account === null) return <FeedSkeleton />
   if (isLanding && !controller.account.connected) return <UnlinkedPrompt controller={controller} />
+  const opening = controller.browse.pendingDetail?.kind
+  if (opening && SKELETON_KINDS.has(opening)) return <DetailSkeleton controller={controller} kind={opening} />
   if (kind === 'search') return <SearchView controller={controller} />
   if (['home', 'explore', 'recommendations'].includes(kind)) return <LandingView controller={controller} />
   if (kind === 'artist') return <ArtistDetail controller={controller} />

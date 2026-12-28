@@ -1,3 +1,4 @@
+import { ownerFromDescription } from './playlistOwner.js'
 import { LIKED_ID, REPEAT_ID, thumb } from './libraryModel.js'
 
 /** Accesos directos del inicio: 10 como máximo (dos filas de cinco), contando En repetición y Me gusta. */
@@ -63,7 +64,7 @@ export function buildQuickAccess(data, { hidden = [], limit = QUICK_ACCESS_LIMIT
   // Los fijados a mano van justo después de las dos listas especiales y antes de lo automático.
   pinned.forEach((entry) => push({ ...entry, pinned: true }))
   if (!managed) (data?.playlists ?? []).filter((playlist) => !isYoutubeLikedList(playlist)).forEach((playlist) => push({
-    id: playlist.id, kind: 'playlist', subtitle: plural(playlist.itemCount ?? 0, 'canción', 'canciones'), thumbnail: thumb(playlist.thumbnail, QUICK_THUMB_PX), title: playlist.title,
+    ...(ownerFromDescription(playlist.description) && { author: ownerFromDescription(playlist.description) }), id: playlist.id, kind: 'playlist', subtitle: plural(playlist.itemCount ?? 0, 'canción', 'canciones'), thumbnail: thumb(playlist.thumbnail, QUICK_THUMB_PX), title: playlist.title,
   }))
   if (!managed) (data?.albums ?? []).forEach((album) => push({
     id: album.id, kind: 'album', subtitle: album.artist ?? 'Álbum', thumbnail: thumb(album.thumbnail, QUICK_THUMB_PX), title: album.title,

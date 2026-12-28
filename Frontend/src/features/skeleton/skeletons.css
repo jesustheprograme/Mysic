@@ -1,0 +1,171 @@
+/* Esqueletos de carga de las páginas (ver Skeletons.jsx). El color de las piezas es el de `.skeleton`. */
+.sk-pulse {
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+.sk-line {
+  display: block;
+  height: 13px;
+}
+
+.sk-line--title {
+  width: 72%;
+}
+
+.sk-line--meta {
+  width: 46%;
+  height: 11px;
+}
+
+.sk-line--time {
+  flex: none;
+  width: 34px;
+  height: 11px;
+}
+
+.sk-line--kind {
+  width: 64px;
+  height: 11px;
+}
+
+.sk-line--name {
+  width: 190px;
+  max-width: 100%;
+  height: 24px;
+  margin: 4px 0;
+}
+
+.sk-line--center {
+  margin-inline: auto;
+}
+
+.sk-heading {
+  display: block;
+  width: 190px;
+  height: 24px;
+}
+
+.sk-heading--page {
+  margin-bottom: 18px;
+}
+
+/* Inicio / Explorar */
+.sk-shelves {
+  display: grid;
+  gap: 38px;
+}
+
+.sk-shelf {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.sk-rail {
+  display: flex;
+  gap: 14px;
+  overflow: hidden;
+}
+
+.sk-card {
+  display: grid;
+  flex: 0 0 var(--shelf-card, 160px);
+  width: var(--shelf-card, 160px);
+  gap: 8px;
+  align-content: start;
+}
+
+.sk-card__cover {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 10px;
+}
+
+/* Álbum / playlist: usa la rejilla real de `.collection-detail`, con las piezas en su lugar. */
+.sk-collection .collection-detail__artwork {
+  box-shadow: none;
+}
+
+.sk-collection .collection-detail__identity {
+  width: 100%;
+  gap: 6px;
+}
+
+.sk-collection .collection-detail__identity .sk-line {
+  margin-inline: auto;
+}
+
+.sk-pill {
+  width: 104px;
+  height: 40px;
+  border-radius: 999px;
+}
+
+.sk-pill--primary {
+  width: 124px;
+}
+
+.sk-round {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+
+.sk-tracks {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sk-track {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 58px;
+  padding: 0 12px;
+}
+
+.sk-track__index {
+  flex: none;
+  width: 16px;
+  height: 12px;
+}
+
+.sk-track__thumb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+}
+
+.sk-track__copy {
+  display: grid;
+  flex: 1;
+  gap: 7px;
+  min-width: 0;
+}
+
+/* Artista / lista suelta */
+.sk-artist,
+.sk-list {
+  position: relative;
+  display: grid;
+  gap: 22px;
+}
+
+.sk-artist__hero {
+  height: 300px;
+  border-radius: 16px;
+}
+
+.sk-list {
+  padding-top: 56px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-pulse {
+    animation: none;
+  }
+}

@@ -82,6 +82,7 @@ function YoutubeView({
   onRemoveSongFavorites,
   mysicPlaylists,
   onOpenMysicPlaylist,
+  profile,
   onSetTrackInPlaylist,
   onToggleSongFavorite,
   favoriteStoragePrefix = 'mysic:youtube',
@@ -1134,7 +1135,7 @@ function YoutubeView({
     accountNotice, landing: { refreshing: browse.loading && !isEmptyLanding(shownView.data), scope: landingReadScope, source: landingSource },
     libraryData, libraryMeta, libraryOpening, libraryStatus, loadMoreLibrary, retryAccount: () => accountLoadRef.current?.(),    downloadedIds: downloads.downloadedIds, enqueueSongs, playShuffled: playShuffledSongs, startRadio, toggleDownload,
     account, accountBusy, accountError, accountHelpOpen, actionError, browse: shownBrowse, changeTab, connectDesktopSession, connectMusicSession, desktopSessionAvailable, disconnectAccount, downloads, goBack, likedAlbumIds, openLiked,
-    likedArtistIds, likedSongIds, mysicPlaylists, onAddToPlaylist, onOpenMysicPlaylist, onSetTrackInPlaylist, openAlbum, openArtist, openArtistSongs, openPlaylist, player, playSongRadio, playSongs,
+    likedArtistIds, likedSongIds, mysicPlaylists, onAddToPlaylist, onOpenMysicPlaylist, onSetTrackInPlaylist, openAlbum, openArtist, openArtistSongs, openPlaylist, player, playSongRadio, playSongs, profile,
     renderSongActions, searchType: browse.searchType, selectSearchEntity, setAccountHelpOpen, startAccountLink,
     officialLibraryBusy, showDownloads, startPlaylist, syncOfficialLibrary, toggleAlbumFavorite, toggleArtistFavorite, toggleSongFavorite: onToggleSongFavorite,
   }

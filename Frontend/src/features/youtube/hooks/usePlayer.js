@@ -6,7 +6,7 @@ import { directAudioAvailable, directAudioUrl, forgetDirect, initDirectAudio, is
 import { readStorage, writeStorage } from '../lib/storage.js';
 // La cola, el respaldo de stream y el ciclo de vida del iframe son integraciones propias de Mysic.
 import { insertIntoQueue } from '../queueOps.js';
-import { HOVER_WARM_DELAY_MS, STALL_RELOAD_MS, clampSeek, engineReleaseDelay, isCurrentStreamSource, isSameSong, isStaleAfterPause, isSupersededPlay, resumePosition, shouldCreateEngine, shouldUseDirectAudio, stallAction } from '../playerEngine.js';
+import { HOVER_WARM_DELAY_MS, STALL_RELOAD_MS, clampSeek, engineReleaseDelay, isCurrentStreamSource, isSameSong, isStaleAfterPause, isSupersededPlay, resumePosition, shouldCreateEngine, shouldReloadAudioSource, shouldUseDirectAudio, stallAction } from '../playerEngine.js';
 import { perfMark } from '../perfMarks.js';
 import { fadeGain, pauseFadeGain } from '../fadeModel.js';
 
@@ -504,13 +504,27 @@ export function usePlayer({ isDownloaded, enabled = true, onQueueEnd, onQueueSta
     return () => clearTimeout(timer);
   }, [releaseDelay, releaseEngine]);
 
+  // Qué fuente se cargó en <audio> la última vez (ver el efecto de abajo).
+  const loadedAudioRef = useRef({ armed: false, directFailed: false, id: null, nonce: -1 });
   useEffect(() => {
     const audio = audioRef.current;
     // Sin intención de reproducir (canción restaurada al arrancar) no se pide nada.
-    if (!videoId || !usesAudio || !audio || !audioArmed) return;
+    if (!videoId || !usesAudio || !audio || !audioArmed) {
+      loadedAudioRef.current = { armed: false, directFailed: false, id: null, nonce: -1 };
+      return;
+    }
+    // La lista de descargas (servidor y copias locales) termina de cargar unos segundos después de abrir la app. Si se
+    // pulsa play antes, la canción empieza por streaming; al llegar la lista isLocal pasa a true y este efecto se
+    // repetía: cambiaba la fuente al archivo local y la canción volvía a empezar desde el principio tras ~2 s. Con la
+    // misma canción ya cargada, un cambio de isLocal no toca la fuente (la copia local se usa la próxima vez).
+    const directFailed = directFailedIds.includes(videoId);
+    const loaded = loadedAudioRef.current;
+    const request = { armed: true, directFailed, id: videoId, nonce: reloadNonce };
+    if (!shouldReloadAudioSource(loaded, request)) return;
+    loadedAudioRef.current = request;
     youtubeRef.current?.pauseVideo?.();
     restoringPausedSongRef.current = false;
-    const direct = !isLocal && directAudioAvailable() && !isDirectBlocked(videoId) && !directFailedIds.includes(videoId);
+    const direct = !isLocal && directAudioAvailable() && !isDirectBlocked(videoId) && !directFailed;
     directRef.current = direct;
     audio.src = isLocal ? localAudioUrl(videoId) : direct ? directAudioUrl(videoId) : streamUrl(videoId);
     audio.load();
@@ -670,6 +684,7 @@ export function usePlayer({ isDownloaded, enabled = true, onQueueEnd, onQueueSta
         // La fuente directa falló: se reintenta por el servidor sin pasar por el iframe.
         const failedId = videoIdRef.current;
         forgetDirect(failedId);
+        pendingStartRef.current = resumePosition(event.currentTarget?.currentTime, event.currentTarget?.duration);
         setPlayerError('');
         setIsBuffering(true);
         setDirectFailedIds((current) => current.includes(failedId) ? current : [...current, failedId]);
@@ -678,6 +693,7 @@ export function usePlayer({ isDownloaded, enabled = true, onQueueEnd, onQueueSta
       setIsPlaying(false);
       if (streamedRef.current && videoIdRef.current) {
         const failedId = videoIdRef.current;
+        pendingStartRef.current = resumePosition(event.currentTarget?.currentTime, event.currentTarget?.duration);
         setPlayerError('');
         setIsBuffering(true);
         setStreamFailedIds((current) => current.includes(failedId) ? current : [...current, failedId]);

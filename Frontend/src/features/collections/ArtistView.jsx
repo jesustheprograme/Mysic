@@ -58,7 +58,7 @@ function ArtistSongRow({ likedSongIds, onAddToPlaylist, onAlbumSelect, onPlay, o
   const albumId = song.albumId ?? song.album?.id ?? song.albumMemberships?.[0]?.id
   const albumTitle = song.albumTitle ?? song.album?.title ?? song.albumMemberships?.[0]?.title
   return (
-    <li className={`sl-song${selected ? ' sl-song--active' : ''}${liked ? ' sl-song--liked' : ''}`} onContextMenu={song.source === 'youtube' ? ctxMenu('song', song) : undefined}>
+    <li className={`sl-song${song.source === 'youtube' ? ' drag-mark' : ''}${selected ? ' sl-song--active' : ''}${liked ? ' sl-song--liked' : ''}`} onContextMenu={song.source === 'youtube' ? ctxMenu('song', song) : undefined}>
       <div className="sl-song__main">
         <button className="sl-song__cover" type="button" aria-label={`Reproducir ${song.title}`} onClick={onPlay}>
           {song.artwork ? <img src={song.artwork} alt="" width="44" height="44" loading="lazy" decoding="async" /> : <i aria-hidden="true" />}

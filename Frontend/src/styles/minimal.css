@@ -202,7 +202,7 @@
   gap: 40px;
 }
 
-/* Sidebar (solo escritorio: en móvil el indicador es una barra horizontal superior). */
+/* Sidebar. */
 @media (min-width: 761px) {
   .music-app .app-sidebar__item--active {
     color: var(--m-accent);
@@ -213,17 +213,6 @@
     color: var(--m-accent);
   }
 
-  .music-app .app-sidebar__item--active::before,
-  .music-app .app-sidebar--collapsed .app-sidebar__item--active::before {
-    top: 50%;
-    bottom: auto;
-    width: 4px;
-    height: 20px;
-    border-radius: 0 999px 999px 0;
-    background: var(--m-accent);
-    opacity: 1;
-    transform: translateY(-50%);
-  }
 }
 
 /* Listas: la canción activa se reconoce por el acento en el título, no solo por el fondo. */

@@ -7,6 +7,7 @@ import useWindowedRows from '../../features/collections/hooks/useWindowedRows.js
 import { shouldWindow } from '../../features/collections/hooks/windowMath.js'
 import { groupQueue } from './queueGroups.js'
 import SongMoreButton from '../../features/youtube/SongMoreButton.jsx'
+import { ctxMenu } from '../../features/youtube/contextMenuStore.js'
 import { sizedImage } from '../../lib/imageSize.js'
 import { formatTime, isRealAlbum, UNKNOWN_ARTIST } from './utilidadesReproductor.js'
 
@@ -104,7 +105,7 @@ export function PlayerPanelContent({ album, albumId, artwork, artist, artistId, 
 // vista). Va como hermano del botón de la fila, no dentro: un botón dentro de un botón no es HTML válido.
 const QueueItem = memo(function QueueItem({ index, isActive, item, onSelect }) {
   return (
-    <div className="player-dock__queue-row">
+    <div className={`player-dock__queue-row${item.source === 'youtube' ? ' drag-mark' : ''}`} onContextMenu={item.source === 'youtube' ? ctxMenu('song', item) : undefined}>
       <button
         className={`player-dock__queue-item${isActive ? ' player-dock__queue-item--active' : ''}`}
         type="button"
@@ -115,7 +116,7 @@ const QueueItem = memo(function QueueItem({ index, isActive, item, onSelect }) {
           <strong>{item.title}</strong>
           <small>{item.artist}</small>
         </span>
-        <time>{formatTime(item.durationSeconds)}</time>
+        <time>{item.durationSeconds > 0 ? formatTime(item.durationSeconds) : ''}</time>
       </button>
       <SongMoreButton className="song-more--queue" song={item} />
     </div>

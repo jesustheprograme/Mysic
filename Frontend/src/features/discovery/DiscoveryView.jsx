@@ -5,6 +5,7 @@ import '../../styles/home.css'
 import { Download, LoaderCircle, Trash2 } from 'lucide-react'
 import AppHeader from '../../components/AppHeader.jsx'
 import ContentTopbar from '../../components/ContentTopbar.jsx'
+import PinsShelf from '../pins/PinsShelf.jsx'
 import AppSidebar from '../../components/AppSidebar.jsx'
 import AlbumView from '../collections/AlbumView.jsx'
 import ArtistView from '../collections/ArtistView.jsx'
@@ -1038,6 +1039,7 @@ function useDiscoveryPage({
         onTogglePlaylistPinned={togglePlaylistPinned}
         playlists={orderedPlaylists}
       />
+      <PinsShelf key={userStorageId} owner={user?.username} onOpen={openYoutubeView} onPlaySongs={playYoutubeSongs} storageKey={`mysic:user:${userStorageId}:pins`} />
 
       <ContentTopbar contentRef={contentRef} />
       <div className="music-app__content" ref={contentRef}>
@@ -1291,6 +1293,7 @@ function useDiscoveryPage({
                 onAddSongFavorites={youtubeSongFavorites.addFavorites}
                 onRemoveSongFavorites={youtubeSongFavorites.removeFavorites}
                 mysicPlaylists={orderedPlaylists}
+                profile={user}
                 onOpenMysicPlaylist={openMysicPlaylist}
                 onSetTrackInPlaylist={onSetTrackInPlaylist}
                 onToggleSongFavorite={toggleYoutubeSong}

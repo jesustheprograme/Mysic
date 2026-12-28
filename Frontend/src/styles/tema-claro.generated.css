@@ -12,9 +12,6 @@
     :root[data-theme='light'] .music-app .app-sidebar__item--active svg {
         color: var(--m-accent)
     }
-    :root[data-theme='light'] .music-app .app-sidebar__item--active::before, :root[data-theme='light'] .music-app .app-sidebar--collapsed .app-sidebar__item--active::before {
-        background: var(--m-accent)
-    }
     :root[data-theme='light'] .music-app .app-header--desktop-shell {
         border: 0;
         background: transparent
@@ -231,6 +228,27 @@
 }
 :root[data-theme='light'] .titlebar__user-trigger:focus-visible, :root[data-theme='light'] .titlebar__control:focus-visible, :root[data-theme='light'] .titlebar__menu-item:focus-visible {
     outline: 2px solid #8b7cf6
+}
+:root[data-theme='light'] .asmr-card__button {
+    border: 0;
+    color: inherit;
+    background: transparent
+}
+:root[data-theme='light'] .asmr-card__button:focus-visible {
+    outline: 2px solid var(--m-accent, #ff6542)
+}
+:root[data-theme='light'] .asmr-card__thumb {
+    background: rgb(0 0 0 / 0.06)
+}
+:root[data-theme='light'] .asmr-card__thumb small {
+    color: rgb(0 0 0);
+    background: rgb(255 255 255 / 0.78)
+}
+:root[data-theme='light'] .asmr-card--skeleton i {
+    background: rgb(0 0 0 / 0.06)
+}
+:root[data-theme='light'] .asmr-card--skeleton b {
+    background: rgb(0 0 0 / 0.06)
 }
 :root[data-theme='light'] .music-app .artist-songs-page {
     --as-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -1545,6 +1563,48 @@
     rgb(198 206 203) 100%
   )
 }
+:root[data-theme='light'] .pins-shelf {
+    border-right: 1px solid rgb(0 0 0 / 0.09);
+    border-left: 1px solid rgb(0 0 0 / 0.09);
+    color: rgb(20 24 22);
+    background: var(--mysic-header-surface, rgb(248 251 251))
+}
+:root[data-theme='light'] .pins-shelf--dragging {
+    outline: 1px dashed rgb(0 0 0 / 0.28)
+}
+:root[data-theme='light'] .pins-shelf--over {
+    outline-color: rgb(0 0 0 / 0.6)
+}
+:root[data-theme='light'] .pins-shelf__empty {
+    border: 1px dashed rgb(0 0 0 / 0.22);
+    color: rgb(95 102 99)
+}
+:root[data-theme='light'] .pins-shelf__item:hover {
+    background: rgb(0 0 0 / 0.08)
+}
+:root[data-theme='light'] .pins-shelf__open {
+    border: 0;
+    background: transparent
+}
+:root[data-theme='light'] .pins-shelf__open img, :root[data-theme='light'] .pins-shelf__open i {
+    background: rgb(234 241 238)
+}
+:root[data-theme='light'] .pins-shelf__remove {
+    border: 0;
+    color: rgb(0 0 0);
+    background: rgb(212 219 217)
+}
+:root[data-theme='light'] .pins-tip {
+    color: rgb(0 0 0);
+    background: rgb(229 229 229)
+}
+:root[data-theme='light'] .pins-tip small {
+    color: rgb(80 86 83)
+}
+:root[data-theme='light'] .pins-ghost {
+    color: rgb(0 0 0);
+    background: rgb(229 229 229 / 0.82)
+}
 :root[data-theme='light'] .playlist-suggestions {
     --sg-ease: cubic-bezier(0.22, 1, 0.36, 1);
     --sg-ease-in: cubic-bezier(0.4, 0, 1, 1);
@@ -1626,6 +1686,20 @@
 }
 :root[data-theme='light'] .playlist-suggestions__add {
     border-color: oklch(0 0 0 / 0.16)
+}
+:root[data-theme='light'] .radio-tile {
+    border: 0;
+    color: rgb(0 0 0);
+    background: linear-gradient(135deg, var(--radio-from), var(--radio-to))
+}
+:root[data-theme='light'] .radio-tile:focus-visible {
+    outline: 2px solid rgb(0 0 0)
+}
+:root[data-theme='light'] .radio-tile--light {
+    color: rgb(242 242 242)
+}
+:root[data-theme='light'] .radio-tile__bars i {
+    background: currentColor
 }
 :root[data-theme='light'] .shortcuts-backdrop {
     background: rgb(255 255 255 / 0.6)
@@ -3146,9 +3220,6 @@
 }
 :root[data-theme='light'] .app-sidebar__item {
     color: rgb(108 116 114)
-}
-:root[data-theme='light'] .app-sidebar__item::before {
-    background: transparent
 }
 :root[data-theme='light'] .app-sidebar__item:hover {
     color: rgb(7 8 6);
@@ -4714,9 +4785,6 @@
         border: 0;
         background: rgb(255 255 255 / 0.58)
     }
-    :root[data-theme='light'] .app-sidebar__item--active::before, :root[data-theme='light'] .app-sidebar--collapsed .app-sidebar__item--active::before {
-        background: rgb(1 1 1)
-    }
     :root[data-theme='light'] .favorites-search__toggle {
         color: rgb(35 39 37);
         background: rgb(231 235 233)
@@ -5367,6 +5435,21 @@
 :root[data-theme='light'] .player-dock__queue-item:hover, :root[data-theme='light'] .player-dock__queue-item--active {
     color: rgb(1 1 1)
 }
+:root[data-theme='light'] .player-dock__queue-list .player-dock__queue-row > .player-dock__queue-item {
+    background: transparent
+}
+:root[data-theme='light'] .player-dock__queue-list .player-dock__queue-row:hover {
+    background: rgb(0 0 0 / 0.045)
+}
+:root[data-theme='light'] .player-dock__queue-list .player-dock__queue-row:has(> .player-dock__queue-item--active) {
+    background: rgb(0 0 0 / 0.075)
+}
+:root[data-theme='light'] .player-dock__queue-item--active strong {
+    color: color-mix(in oklab, var(--player-accent, #ff6542) 50%, rgb(0 0 0)) !important
+}
+:root[data-theme='light'][data-theme='light'] .player-dock__queue-item--active strong {
+    color: color-mix(in oklab, var(--player-accent, #ff6542) 70%, rgb(255 255 255)) !important
+}
 :root[data-theme='light'] .player-dock__queue-item:hover, :root[data-theme='light'] .player-dock__queue-row:hover > .player-dock__queue-item {
     background: rgb(0 0 0 / 0.035)
 }
@@ -5377,7 +5460,7 @@
     color: inherit
 }
 :root[data-theme='light'] .player-dock__queue-item small, :root[data-theme='light'] .player-dock__queue-item time {
-    color: rgb(125 135 132)
+    color: rgb(108 117 114)
 }
 :root[data-theme='light'] .player-dock__queue-item > svg {
     color: rgb(125 135 132)

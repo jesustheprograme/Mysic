@@ -10,6 +10,7 @@ mod resolver;
 mod spotify_link;
 mod taskbar;
 mod webview_memory;
+mod youtube_browse;
 mod youtube_session;
 
 fn automa_mysic_dir() -> PathBuf {
@@ -454,6 +455,7 @@ pub fn run() {
             resolver::forget_audio,
             spotify_link::spotify_link_info,
             lyrics_http::lyrics_http,
+            youtube_browse::youtube_browse_es,
         youtube_session::open_youtube_music_login,
         ])
         .run(tauri::generate_context!())

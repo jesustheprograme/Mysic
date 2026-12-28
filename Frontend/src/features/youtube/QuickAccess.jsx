@@ -5,6 +5,7 @@ import { LIKED_ID, REPEAT_ID } from './libraryModel.js'
 import { readTopPlays } from './playHistory.js'
 import { prefetchHandlers } from './prefetchDetail.js'
 import { CursorMenu } from './ItemMenus.jsx'
+import { captureProbe } from './contextMenuStore.js'
 import { buildQuickAccess, moveKey } from './quickAccessModel.js'
 import { dismissShortcut, setShortcutOrder, setVisibleShortcuts, shortcutKey, useShortcutsManaged, useHiddenShortcuts, usePinnedShortcuts, useShortcutOrder } from './quickAccessStore.js'
 import './quick-access.css'
@@ -42,13 +43,15 @@ export default function QuickAccess({ controller, data }) {
   // Arrastre con el puntero (el arrastrar y soltar nativo no llega a la página en la ventana de escritorio): mientras
   // se arrastra solo cambia un orden provisional; al soltar se guarda una vez.
   const [drag, setDrag] = useState(null) // { key, keys }
-  const dragRef = useRef(null)
+  const stopDragRef = useRef(null)
   const suppressClickRef = useRef(false)
   const shown = useMemo(() => {
     if (!drag) return entries
     const byKey = new Map(entries.map((entry) => [keyOf(entry), entry]))
     return drag.keys.map((key) => byKey.get(key)).filter(Boolean)
   }, [drag, entries])
+
+  useEffect(() => () => stopDragRef.current?.(), [])
 
   if (!entries.length) return null
 
@@ -64,33 +67,48 @@ export default function QuickAccess({ controller, data }) {
 
   const onPointerDown = (event, key) => {
     if (event.button !== 0) return
-    dragRef.current = { active: false, key, keys: entries.map(keyOf), x: event.clientX, y: event.clientY }
-  }
-  const onPointerMove = (event) => {
-    const current = dragRef.current
-    if (!current) return
-    if (!current.active) {
-      if (Math.hypot(event.clientX - current.x, event.clientY - current.y) < DRAG_THRESHOLD_PX) return
-      current.active = true
-      event.currentTarget.setPointerCapture?.(event.pointerId)
-      setDrag({ key: current.key, keys: current.keys })
+    stopDragRef.current?.()
+    const keys = entries.map(keyOf)
+    const current = { active: false, key, keys, original: keys, x: event.clientX, y: event.clientY }
+
+    const onMove = (move) => {
+      if (move.buttons === 0) { stop(false); return }
+      if (!current.active) {
+        if (Math.hypot(move.clientX - current.x, move.clientY - current.y) < DRAG_THRESHOLD_PX) return
+        current.active = true
+        setDrag({ key: current.key, keys: current.keys })
+      }
+      const under = document.elementFromPoint(move.clientX, move.clientY)
+      // Fuera de la cuadrícula (p. ej. camino de Fijados) la tarjeta vuelve a su sitio: solo se reordena dentro.
+      const outside = !under?.closest('.qa__grid')
+      const over = under?.closest('[data-qa-key]')?.dataset.qaKey
+      if (!outside && (!over || over === current.key)) return
+      const next = outside ? current.original : moveKey(current.keys, current.key, over)
+      if (next === current.keys) return
+      current.keys = next
+      setDrag({ key: current.key, keys: next })
     }
-    const over = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-qa-key]')?.dataset.qaKey
-    if (!over || over === current.key) return
-    const next = moveKey(current.keys, current.key, over)
-    if (next === current.keys) return
-    current.keys = next
-    setDrag({ key: current.key, keys: next })
-  }
-  const endDrag = (commit) => {
-    const current = dragRef.current
-    dragRef.current = null
-    if (!current?.active) return
-    if (commit) setShortcutOrder(current.keys)
-    setDrag(null)
-    // El clic que sigue a soltar no debe abrir la tarjeta; si no llega (se soltó fuera), la marca se limpia sola.
-    suppressClickRef.current = true
-    setTimeout(() => { suppressClickRef.current = false }, 0)
+    const stop = (commit) => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('blur', onCancel)
+      stopDragRef.current = null
+      if (!current.active) return
+      if (commit && current.keys !== current.original) setShortcutOrder(current.keys)
+      setDrag(null)
+      // El clic que sigue a soltar no debe abrir la tarjeta; si no llega (se soltó fuera), la marca se limpia sola.
+      suppressClickRef.current = true
+      setTimeout(() => { suppressClickRef.current = false }, 0)
+    }
+    const onUp = () => stop(true)
+    const onCancel = () => stop(false)
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('blur', onCancel)
+    stopDragRef.current = () => stop(false)
   }
 
   return (
@@ -107,14 +125,11 @@ export default function QuickAccess({ controller, data }) {
                 type="button"
                 onBlur={hover.stop}
                 onClick={() => { if (!suppressClickRef.current) open(entry) }}
-                onContextMenu={(event) => { event.preventDefault(); setMenu({ entry, x: event.clientX, y: event.clientY }) }}
+                onContextMenu={(event) => { if (captureProbe(entry.kind, entry, event)) return; event.preventDefault(); setMenu({ entry, x: event.clientX, y: event.clientY }) }}
                 onFocus={hover.start}
-                onPointerCancel={() => endDrag(false)}
                 onPointerDown={(event) => onPointerDown(event, key)}
                 onPointerEnter={hover.start}
                 onPointerLeave={hover.stop}
-                onPointerMove={onPointerMove}
-                onPointerUp={() => endDrag(true)}
               >
                 <Cover entry={entry} />
                 <span className="qa-tile__text">

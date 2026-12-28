@@ -190,6 +190,13 @@
   display: none;
 }
 
+/* Vistazo del reproductor contraído: se despliega por encima del contenido sin mover la rejilla. */
+.player-dock--peek {
+  width: 312px;
+  justify-self: end;
+  animation: player-drawer-enter var(--caelestia-effects-duration) var(--caelestia-spatial-ease);
+}
+
 @media (hover: none) {
   .player-dock__collapse {
     clip-path: inset(0);
@@ -959,6 +966,8 @@ button.player-dock__link:focus-visible {
 }
 
 .player-dock__queue-list {
+  margin-left: -12px;
+  padding-left: 12px;
   max-height: 193px;
   display: grid;
   gap: 3px;
@@ -1010,6 +1019,20 @@ button.player-dock__link:focus-visible {
   color: #f4f3ef;
 }
 
+/* La que suena: título con el color de la carátula (aclarado para que se lea) y fondo tenue. */
+/* El fondo es de la fila entera (rayitas, carátula, texto y «⋯»), no solo del botón. */
+.player-dock__queue-list .player-dock__queue-row {
+  margin-left: -12px;
+  padding: 0 4px 0 12px;
+  border-radius: 8px;
+}
+.player-dock__queue-list .player-dock__queue-row .song-more--queue { right: 2px; }
+.player-dock__queue-list .player-dock__queue-row > .player-dock__queue-item { background: transparent; }
+.player-dock__queue-list .player-dock__queue-row:hover { background: rgba(255, 255, 255, 0.045); }
+.player-dock__queue-list .player-dock__queue-row:has(> .player-dock__queue-item--active) { background: rgba(255, 255, 255, 0.075); }
+.player-dock__queue-item--active strong { color: color-mix(in oklab, var(--player-accent, #ff6542) 50%, #fff) !important; }
+:root[data-theme='light'] .player-dock__queue-item--active strong { color: color-mix(in oklab, var(--player-accent, #ff6542) 70%, #000) !important; }
+
 .player-dock__queue-item:hover,
 .player-dock__queue-row:hover > .player-dock__queue-item {
   background: rgba(255, 255, 255, 0.035);
@@ -1058,8 +1081,8 @@ button.player-dock__link:focus-visible {
 
 .player-dock__queue-item small,
 .player-dock__queue-item time {
-  color: #7f8986;
-  font-size: 10px;
+  color: #8d9794;
+  font-size: 11px;
 }
 
 .player-dock__queue-item time {
@@ -1549,6 +1572,9 @@ button.player-dock__link:focus-visible {
     flex-direction: column;
     /* Sin franja vacía abajo: la cola llega al borde de la ventana y su aire final va dentro de la lista. */
     padding-bottom: 0;
+    /* Margen para las rayitas de arrastre sin mover el contenido ni ensanchar el panel. */
+    margin-left: -12px;
+    padding-left: 12px;
   }
   .player-dock:not(.player-dock--collapsed) .player-dock__scroller > * { flex: none; }
   .player-dock:not(.player-dock--collapsed) .player-dock__scroller > .player-dock__queue {

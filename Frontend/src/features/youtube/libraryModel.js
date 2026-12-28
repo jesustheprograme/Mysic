@@ -1,3 +1,4 @@
+import { ownerFromDescription } from './playlistOwner.js'
 import { sizedImage } from '../../lib/imageSize.js'
 
 export const LIBRARY_TABS = [
@@ -101,7 +102,7 @@ export function buildLibrary(data, { mysicPlaylists = [], query = '', repeat = [
     // YouTube Music, y se abren con la misma página de playlist (mysic: true).
     pinned: [onRepeat, liked, ...mysicPlaylists.map(toMysicEntry)].filter((entry) => entry && keep(entry)),
     playlists: order(playlists.map((playlist) => ({
-      kind: 'playlist', id: playlist.id, title: playlist.title, thumbnail: thumb(playlist.thumbnail), subtitle: plural(playlist.itemCount ?? 0, 'canción', 'canciones'),
+      kind: 'playlist', id: playlist.id, title: playlist.title, thumbnail: thumb(playlist.thumbnail), ...(ownerFromDescription(playlist.description) && { author: ownerFromDescription(playlist.description) }), subtitle: plural(playlist.itemCount ?? 0, 'canción', 'canciones'),
     })).filter(keep)),
     totals: { albums: allAlbums.length, artists: allArtists.length, playlists: playlists.length, uploads: allUploads.length },
     uploads: order(allUploads.filter(keep)),

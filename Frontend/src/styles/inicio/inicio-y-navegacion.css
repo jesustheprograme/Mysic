@@ -2911,24 +2911,6 @@
     text-align: left;
   }
 
-  .app-sidebar__item::before,
-  .app-sidebar--collapsed .app-sidebar__item::before {
-    top: 12px;
-    right: auto;
-    bottom: 12px;
-    left: 0;
-    width: 2px;
-    height: auto;
-    transform: scaleY(0.35);
-  }
-
-  .app-sidebar__item--active::before,
-  .app-sidebar--collapsed .app-sidebar__item--active::before {
-    opacity: 1;
-    background: #f2f4f1;
-    transform: scaleY(1);
-  }
-
   .collection-heading,
   .home-shelf__heading {
     position: relative;

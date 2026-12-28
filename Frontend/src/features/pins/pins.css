@@ -1,0 +1,193 @@
+/* Segunda barra lateral de fijados: flota sobre el contenido, junto a la barra principal. */
+.pins-shelf {
+  position: fixed;
+  z-index: 70;
+  width: 76px;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid rgba(255, 255, 255, 0.09);
+  border-left: 1px solid rgba(255, 255, 255, 0.09);
+  color: #d7ddd9;
+  /* El mismo negro que la barra principal. */
+  background: var(--mysic-header-surface, #050606);
+  box-shadow: 18px 0 40px rgba(0, 0, 0, 0.35);
+  animation: pins-shelf-enter 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+/* Al cerrarse se repliega hacia la barra principal en vez de desaparecer de golpe (LEAVE_MS en PinsShelf.jsx). */
+.pins-shelf--leaving {
+  animation: pins-shelf-leave 170ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+
+/* Al arrastrar se marca con el contorno; el fondo sigue siendo negro. */
+.pins-shelf--dragging { outline: 1px dashed rgba(255, 255, 255, 0.28); outline-offset: -6px; }
+.pins-shelf--over { outline-color: rgba(255, 255, 255, 0.6); }
+
+/* Solo carátulas, como la biblioteca plegada de Spotify: el nombre sale al pasar el cursor. */
+.pins-shelf { padding-top: 16px; }
+
+.pins-shelf__empty {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  margin: 4px auto;
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  color: #9aa29f;
+  font-size: 22px;
+}
+
+.pins-shelf__list {
+  min-height: 0;
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 0 0 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.pins-shelf__item {
+  position: relative;
+  width: 64px;
+  margin: 0 auto 2px;
+  padding: 6px;
+  border-radius: 8px;
+  transition: background-color 140ms ease;
+  /* Las carátulas entran una tras otra, de arriba abajo; solo las 10 primeras escalonan para no alargar la espera. */
+  animation: pins-item-in 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 26ms + 40ms);
+}
+.pins-shelf--leaving .pins-shelf__item { animation: none; }
+.pins-shelf__item:hover { background: rgba(255, 255, 255, 0.08); }
+.pins-shelf__item--before { box-shadow: 0 -2px 0 #d7ddd9; }
+
+.pins-shelf__open {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  line-height: 0;
+  cursor: pointer;
+}
+.pins-shelf__open img,
+.pins-shelf__open i {
+  width: 52px;
+  height: 52px;
+  display: block;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #171c1a;
+}
+/* La carátula se funde al cargar; el hueco oscuro ya está en su sitio, así que nada salta. */
+.pins-shelf__open img {
+  opacity: 0;
+  transition: opacity 220ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pins-shelf__open img.is-ready { opacity: 1; }
+.pins-shelf__item:hover .pins-shelf__open img.is-ready { transform: scale(1.05); }
+.pins-shelf__item--artist .pins-shelf__open,
+.pins-shelf__item--artist img,
+.pins-shelf__item--artist i { border-radius: 50%; }
+
+.pins-shelf__remove {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: #343938;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 120ms ease, transform 120ms ease;
+  cursor: pointer;
+}
+.pins-shelf__item:hover .pins-shelf__remove,
+.pins-shelf__remove:focus-visible { opacity: 1; transform: none; }
+
+.pins-tip {
+  position: fixed;
+  z-index: 110;
+  max-width: 300px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  color: #fff;
+  background: #282828;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  transform: translateY(-50%);
+  animation: pins-tip-in 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pins-tip strong,
+.pins-tip small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pins-tip strong { font-size: 14px; font-weight: 700; }
+.pins-tip small { margin-top: 2px; color: #a7aeab; font-size: 12.5px; }
+
+/* Lo que sigue al cursor es solo el nombre, en una cajita translúcida; el original se queda en su bloque. */
+.pins-ghost {
+  position: fixed;
+  z-index: 300;
+  top: -14px;
+  left: -10px;
+  width: max-content;
+  max-width: 220px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: #fff;
+  background: rgba(40, 40, 40, 0.82);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+  pointer-events: none;
+  will-change: transform;
+}
+.pins-ghost span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* La carátula de una canción que se puede arrastrar a Fijados lo dice con el cursor. */
+.drag-mark img { cursor: grab; }
+
+/* Mientras se arrastra, la barra principal se ofrece como destino. */
+body.is-pin-dragging .app-sidebar { box-shadow: inset -3px 0 0 var(--player-accent, #ff6542); }
+
+@keyframes pins-shelf-enter {
+  from { opacity: 0; transform: translateX(-22px); }
+}
+@keyframes pins-shelf-leave {
+  to { opacity: 0; transform: translateX(-16px); }
+}
+@keyframes pins-item-in {
+  from { opacity: 0; transform: translateX(-10px) scale(0.94); }
+}
+@keyframes pins-tip-in {
+  from { opacity: 0; transform: translate(-6px, -50%); }
+}
+
+@media (max-width: 760px) {
+  .pins-shelf { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pins-shelf,
+  .pins-shelf--leaving,
+  .pins-shelf__item,
+  .pins-tip { animation: none; }
+  .pins-shelf__open img { transition: none; }
+}

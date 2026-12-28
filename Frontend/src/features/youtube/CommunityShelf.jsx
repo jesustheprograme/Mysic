@@ -44,7 +44,7 @@ function SongRows({ currentSongId, onPlaySong, preview }) {
   }
   if (!songs.length) return <li className="cs-empty">No se pudieron cargar las canciones.</li>
   return songs.slice(0, SONGS_PER_CARD).map((song) => (
-    <li key={song.id} onContextMenu={ctxMenu('song', song)}>
+    <li className="drag-mark" key={song.id} onContextMenu={ctxMenu('song', song)}>
       <button className={`cs-song${song.id === currentSongId ? ' cs-song--active' : ''}`} type="button" onClick={() => onPlaySong(songs, song.id)}>
         {song.thumbnail ? <img src={sizedImage(song.thumbnail, 40)} alt="" width="40" height="40" loading="lazy" decoding="async" /> : <i aria-hidden="true" />}
         <span>

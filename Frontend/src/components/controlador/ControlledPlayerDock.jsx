@@ -7,6 +7,7 @@ import useAmbientAccent from '../../features/adaptive-theme/useAmbientAccent.js'
 import LyricsSection, { LyricsToggleButton } from '../../features/lyrics/LyricsSection.jsx'
 import useTaskbarControls from '../../features/taskbar/useTaskbarControls.js'
 import HeartToggle from '../HeartToggle.jsx'
+import useDockPeek from '../reproductor/useDockPeek.js'
 import { sizedImage } from '../../lib/imageSize.js'
 import {
   CompactNowPlaying,
@@ -54,6 +55,8 @@ function ControlledPlayerDock({ collapsed = false, externalPlayback, liked = fal
     onToggleLike: onToggleFavorite,
     onTogglePlayback: togglePlayback,
   })
+  const [dockRef, peeking] = useDockPeek(collapsed)
+  const compact = collapsed && !peeking
   const progress = duration > 0 ? Math.min((currentTime / duration) * 100, 100) : 0
   const artwork = playerArtworkUrl(track.artwork)
   const displayedTrack = artwork === track.artwork ? track : { ...track, artwork }
@@ -62,12 +65,13 @@ function ControlledPlayerDock({ collapsed = false, externalPlayback, liked = fal
   const playerStyle = {
     '--mobile-player-progress': `${progress}%`,
     ...(accent ? { '--player-accent': accent } : {}),
-    ...(collapsed && artwork ? { '--compact-artwork': `url(${artwork})` } : {}),
+    ...(compact && artwork ? { '--compact-artwork': `url(${artwork})` } : {}),
   }
 
   return (
     <aside
-      className={`player-dock player-dock--animated${collapsed ? ' player-dock--collapsed' : ''}${suppressed ? ' player-dock--suppressed' : ''}`}
+      ref={dockRef}
+      className={`player-dock player-dock--animated${compact ? ' player-dock--collapsed' : ''}${peeking ? ' player-dock--peek' : ''}${suppressed ? ' player-dock--suppressed' : ''}`}
       aria-label={`Reproductor de ${track.title}`}
       aria-hidden={suppressed || undefined}
       inert={suppressed || undefined}
@@ -77,14 +81,14 @@ function ControlledPlayerDock({ collapsed = false, externalPlayback, liked = fal
       <button
         className="player-dock__collapse"
         type="button"
-        aria-expanded={!collapsed}
+        aria-expanded={!compact}
         aria-label={collapsed ? 'Desplegar reproductor' : 'Contraer reproductor'}
         title={collapsed ? 'Desplegar reproductor' : 'Contraer reproductor'}
         onClick={onToggleCollapsed}
       >
         <PlayerPanelToggleIcon collapsed={collapsed} />
       </button>
-      {collapsed && (
+      {compact && (
         <div className="player-dock__compact">
           <CompactNowPlaying
             analyser={analyser}

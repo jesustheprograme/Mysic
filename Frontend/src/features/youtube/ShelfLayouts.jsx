@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Disc3, ListMusic, Play, RotateCcw, UserRound, UsersRound } from 'lucide-react'
+import { Disc3, Headphones, ListMusic, Play, Radio, RotateCcw, UserRound, UsersRound } from 'lucide-react'
 import HeartToggle from '../../components/HeartToggle.jsx'
 import { sizedImage } from '../../lib/imageSize.js'
 import { onLayoutSync } from '../../lib/layoutSync.js'
@@ -8,7 +8,7 @@ import { CardMenu, SongMenu } from './ItemMenus.jsx'
 import { adaptSong } from './lib/adapters.js'
 import './shelf-layouts.css'
 
-const ICONS = { artists: UserRound, community: UsersRound, rail: Disc3, songs: ListMusic, tiles: RotateCcw }
+const ICONS = { artists: UserRound, asmr: Headphones, community: UsersRound, radio: Radio, rail: Disc3, songs: ListMusic, tiles: RotateCcw }
 
 /** Icono de acento que acompaña al título de cada sección (en la página y en el panel de edición). */
 export function SectionIcon({ kind, size = 18 }) {
@@ -99,7 +99,7 @@ export function TileShelf({ controller, entries, items, onAlbumSelect, onArtistS
           const liked = entry?.kind === 'song' && controller?.likedSongIds.has(entry.id)
           return (
           <li key={item.id}>
-            <div className={`sl-tile${selectedId === item.id ? ' sl-tile--active' : ''}${liked ? ' sl-tile--liked' : ''}`} onContextMenu={onItemContextMenu ? (event) => onItemContextMenu(item, event) : undefined}>
+            <div className={`sl-tile${entry?.kind === 'song' ? ' drag-mark' : ''}${selectedId === item.id ? ' sl-tile--active' : ''}${liked ? ' sl-tile--liked' : ''}`} onContextMenu={onItemContextMenu ? (event) => onItemContextMenu(item, event) : undefined}>
               <button className="sl-tile__cover" type="button" aria-label={`Abrir ${item.title}`} onClick={() => onSelect(item)}>
                 {item.artwork ? <img src={sizedImage(item.artwork, 48)} alt="" width="48" height="48" loading="lazy" decoding="async" /> : <i aria-hidden="true" />}
               </button>
@@ -137,7 +137,7 @@ function SongRow({ ctx, onPlay, selected, song }) {
   const liked = ctx.likedSongIds.has(song.id)
   return (
     <li
-      className={`sl-song${selected ? ' sl-song--active' : ''}${liked ? ' sl-song--liked' : ''}`}
+      className={`sl-song drag-mark${selected ? ' sl-song--active' : ''}${liked ? ' sl-song--liked' : ''}`}
       onContextMenu={ctxMenu('song', song)}
       onFocusCapture={() => ctx.player.warmSong(song, true)}
       onPointerDown={() => ctx.player.warmSong(song, true)}

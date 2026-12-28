@@ -154,7 +154,7 @@ function FilaCancionBase({
   const className = [
     'collection-detail__track',
     table && 'collection-detail__track--table',
-    song.source === 'youtube' && 'collection-detail__track--menu',
+    song.source === 'youtube' && 'collection-detail__track--menu drag-mark',
     reorderable && 'collection-detail__track--reorderable',
     (isLiked || isPlaying) && 'collection-detail__track--keep-actions',
     isSelected && 'collection-detail__track--active',

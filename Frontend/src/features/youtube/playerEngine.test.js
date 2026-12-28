@@ -14,6 +14,7 @@ import {
   isSupersededPlay,
   resumePosition,
   shouldCreateEngine,
+  shouldReloadAudioSource,
   shouldUseDirectAudio,
   stallAction,
 } from './playerEngine.js'
@@ -104,4 +105,22 @@ test('isCurrentStreamSource: solo el stream de la canción actual puede marcarla
   assert.equal(isCurrentStreamSource('http://mysicstream.localhost/abc123', 'abc123'), true)
   assert.equal(isCurrentStreamSource('http://mysicstream.localhost/otra1234567', 'abc123'), false)
   assert.equal(isCurrentStreamSource('https://api.test/api/youtube/stream/abc123', undefined), false)
+})
+
+test('shouldReloadAudioSource: que la canción pase a estar descargada mientras suena no cambia la fuente', () => {
+  const loaded = { armed: true, directFailed: false, id: 'a', nonce: 0 }
+  // Mismo id, mismo nonce, mismo estado de la fuente directa: la lista de descargas llegó tarde, no se recarga.
+  assert.equal(shouldReloadAudioSource(loaded, { armed: true, directFailed: false, id: 'a', nonce: 0 }), false)
+})
+
+test('shouldReloadAudioSource: cambiar de canción, recargar o fallar la fuente directa sí recargan', () => {
+  const loaded = { armed: true, directFailed: false, id: 'a', nonce: 0 }
+  assert.equal(shouldReloadAudioSource(loaded, { armed: true, directFailed: false, id: 'b', nonce: 0 }), true)
+  assert.equal(shouldReloadAudioSource(loaded, { armed: true, directFailed: false, id: 'a', nonce: 1 }), true)
+  assert.equal(shouldReloadAudioSource(loaded, { armed: true, directFailed: true, id: 'a', nonce: 0 }), true)
+})
+
+test('shouldReloadAudioSource: sin nada cargado antes (canción restaurada que se arma) carga', () => {
+  const none = { armed: false, directFailed: false, id: null, nonce: -1 }
+  assert.equal(shouldReloadAudioSource(none, { armed: true, directFailed: false, id: 'a', nonce: 0 }), true)
 })

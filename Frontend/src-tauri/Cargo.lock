@@ -2382,7 +2382,7 @@ dependencies = [
 
 [[package]]
 name = "mysic"
-version = "0.1.244"
+version = "0.1.251"
 dependencies = [
  "reqwest 0.12.28",
  "rfd",

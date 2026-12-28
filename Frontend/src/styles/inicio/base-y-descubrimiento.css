@@ -56,20 +56,6 @@
   transition: color 170ms ease, background-color 170ms ease, transform 170ms ease;
 }
 
-.app-sidebar__item::before {
-  position: absolute;
-  top: 11px;
-  bottom: 11px;
-  left: 0;
-  width: 2px;
-  border-radius: 2px;
-  background: transparent;
-  content: '';
-  opacity: 0;
-  transform: scaleY(0.35);
-  transition: opacity 170ms ease, transform 170ms ease;
-}
-
 .app-sidebar__item:hover {
   color: #e8e9e6;
   background: rgba(255, 255, 255, 0.035);
@@ -78,10 +64,6 @@
 .app-sidebar__item--active {
   color: #fff;
   background: #191d1c;
-}
-
-.app-sidebar__item--active::before {
-  opacity: 0;
 }
 
 .app-sidebar__item--active svg {
@@ -111,22 +93,8 @@
   text-align: center;
 }
 
-.app-sidebar--collapsed .app-sidebar__item::before {
-  top: 0;
-  right: 22%;
-  bottom: auto;
-  left: 22%;
-  width: auto;
-  height: 2px;
-  transform: scaleX(0.35);
-}
-
 .app-sidebar--collapsed .app-sidebar__item:hover {
   transform: none;
-}
-
-.app-sidebar--collapsed .app-sidebar__item--active::before {
-  opacity: 0;
 }
 
 .music-app__content {
@@ -1290,22 +1258,8 @@
     text-align: center;
   }
 
-  .app-sidebar__item::before {
-    top: 0;
-    right: 26%;
-    bottom: auto;
-    left: 26%;
-    width: auto;
-    height: 2px;
-    transform: scaleX(0.35);
-  }
-
   .app-sidebar__item:hover {
     transform: none;
-  }
-
-  .app-sidebar__item--active::before {
-    transform: scaleX(1);
   }
 
   .app-sidebar--collapsed .app-sidebar__navigation {
